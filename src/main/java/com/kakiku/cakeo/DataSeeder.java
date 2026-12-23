@@ -85,7 +85,7 @@ public class DataSeeder implements CommandLineRunner {
         new Product("Chcocolate Chip Cookies", Category.SNACK, new BigDecimal("69000"), 16, 4.6, 23, true,
                 "https://media.istockphoto.com/id/183755648/photo/choc-chip-cookie-isolated-clipping-path.jpg?b=1&s=612x612&w=0&k=20&c=1NfVNoIsnlQsIe-NcGWlOsSPTu0BfUOaxow_pD_GZeI="),
         new Product("Red Velvet White Choc Cookies", Category.SNACK, new BigDecimal("24000"), 22, 4.8, 39, false,
-                "https://images.pexels.com/photos/14133144/pexels-photo-14133144.jpeg"),
+                "https://images.pexels.com/photos/14133144/pexels-photo-14133144.jpeg")
 );
         productRepository.saveAll(initialProducts);
         log.info("Berhasil mengisi {} produk modern & DIY Kit ke database Kakiku Cake 'O.", initialProducts.size());
