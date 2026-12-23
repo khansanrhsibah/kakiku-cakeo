@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kakiku Cake 'O </title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#home" class="logo" onclick="showPage('home')">
+        Kakiku Cake <span class="logo-accent">‘O</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navigasi Utama">
+        <a href="#home" class="nav-link active" data-page="home" onclick="showPage('home')">Home</a>
+        <a href="#about" class="nav-link" data-page="about" onclick="showPage('about')">About</a>
+        <a href="#shop" class="nav-link" data-page="shop" onclick="showPage('shop')">Products</a>
+        <a href="#orders" class="nav-link" data-page="orders" onclick="showPage('orders')">Orders</a>
+      </nav>
+
+      <div class="header-right">
+        <div class="search-box">
+          <input type="search" id="search-input" placeholder="Type to search" aria-label="Cari produk" />
+          <button type="button" id="search-btn" class="icon-btn" aria-label="Cari">🔍</button>
+        </div>
+
+        <a href="#cart" class="cart-icon-link" aria-label="Keranjang" onclick="showPage('cart')">
+          🛒 <span id="cart-badge" class="nav-badge">0</span>
+        </a>
+
+        <button type="button" id="btn-auth" class="btn btn-primary btn-sm" onclick="openLoginModal()">
+          Login
+        </button>
+        <button type="button" id="btn-logout" class="btn btn-outline btn-sm hidden" onclick="handleLogout()">
+          Logout (<span id="logged-username"></span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <main>
+    <!-- 1. Halaman HOME -->
+    <section id="home" class="hero page-section">
+      <div class="container hero-grid">
+        <div class="hero-left">
+          <span class="sparkle-tag">★ Fresh Baked Modern Bakery</span>
+          <h1>The Cure to All<br />Your Problem</h1>
+          <p>
+            Kakiku Cake 'O comes with the best creativity and quality to fulfill
+            your satisfaction by getting a new experience when eating our products.
+          </p>
+          <div class="hero-cta">
+            <a href="#shop" class="btn btn-primary" onclick="showPage('shop')">Let's order</a>
+            <a href="#about" class="btn btn-outline" onclick="showPage('about')">Learn more</a>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div class="hero-product-card main-card">
+            <img src="https://images.unsplash.com/photo-1675111039800-5febe890b7b7?q=80&w=387&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D" alt="Bento Cake" />
+            <div class="hero-card-info">
+              <div>
+                <strong>Bento Cake</strong>
+                <div class="stars">★★★★★ <span>(200+ review)</span></div>
+              </div>
+              <span class="price-pill">Rp59.000</span>
+            </div>
+          </div>
+
+          <div class="hero-product-card floating-card">
+            <img src="https://images.unsplash.com/photo-1569864358642-9d1684040f43?w=400" alt="Macaron Box of 4" />
+            <div class="hero-card-info-sm">
+              <strong>Macaron - Box of 4</strong>
+              <div class="stars">★★★★★ <span>(11 review)</span></div>
+              <span class="price-text">Rp62.000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Halaman ABOUT -->
+    <section id="about" class="section about-section page-section hidden">
+      <div class="container">
+        <div class="about-header">
+          <span class="about-pill">Kakiku Cake 'O</span>
+          <h2>We're bakers, creators, designers, and the friendly company</h2>
+          <p>
+            We have more than 5 years of experience in the cake industry.
+            We produce the highest quality cakes with attractive appearance and packaging.
+          </p>
+        </div>
+
+        <div class="about-cards">
+          <article class="info-card">
+            <h3>The Story Behind Kakiku Cake 'O</h3>
+            <p>
+              Kakiku Cake 'O was established in Jakarta in 2020 with a passion for creative
+              modern cake -bringing joy through aesthetic designs and unforgettable flavors.
+            </p>
+          </article>
+          <article class="info-card">
+            <h3>Our Mission</h3>
+            <p>
+              Our objective is to serve high-quality cakes with unique flavors you won't find
+              elsewhere, while valuing the aesthetics of every product and packaging we deliver.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Halaman PRODUCTS -->
+    <section id="shop" class="section page-section hidden">
+      <div class="container">
+        <div class="section-head-row">
+          <div>
+            <h2>Products</h2>
+            <p class="muted">Pilih Regular Cake, Slice Cake, atau Snack favoritmu.</p>
+          </div>
+          <div class="filter-bar">
+            <button class="filter-btn active" data-category="ALL" onclick="setCategory('ALL')">All</button>
+            <button class="filter-btn" data-category="REGULAR" onclick="setCategory('REGULAR')">Regular Cake</button>
+            <button class="filter-btn" data-category="SLICE" onclick="setCategory('SLICE')">Slice Cake</button>
+            <button class="filter-btn" data-category="SNACK" onclick="setCategory('SNACK')">Snack</button>
+          </div>
+        </div>
+
+        <div id="product-grid" class="product-grid">
+          <p class="empty-text">Memuat katalog produk...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Halaman CART & WISHLIST -->
+    <section id="cart" class="section section-soft page-section hidden">
+      <div class="container">
+        <h2 class="section-title-left">Cart</h2>
+        <div class="cart-layout">
+          <div class="card-panel">
+            <div class="cart-top-bar">
+              <label class="checkbox-label">
+                <input type="checkbox" id="select-all-cart" checked onchange="toggleSelectAll(this.checked)" />
+                <span>Select All</span>
+              </label>
+              <button type="button" class="text-danger-btn" onclick="clearCart()">Remove All</button>
+            </div>
+            <div id="cart-items-container" class="cart-list">
+              <p class="empty-text">Keranjang masih kosong.</p>
+            </div>
+          </div>
+
+          <div class="card-panel summary-panel">
+            <h3>Shopping summary</h3>
+            <div class="summary-row">
+              <span>Total Price (<span id="cart-count-title">0</span> item)</span>
+              <span id="cart-subtotal">Rp0</span>
+            </div>
+            <div class="summary-row grand-total">
+              <strong>Grand Total</strong>
+              <strong id="cart-total">Rp0</strong>
+            </div>
+
+            <label for="customer-name" class="form-label">Nama Pelanggan</label>
+            <input type="text" id="customer-name" class="form-input" placeholder="Masukkan nama lengkap..." />
+
+            <label for="delivery-address" class="form-label">Alamat Pengiriman / Pickup</label>
+            <input type="text" id="delivery-address" class="form-input" placeholder="Contoh: Jl. Melati No. 12 atau Pickup di Toko" />
+
+            <label for="payment-method" class="form-label">Metode Pembayaran</label>
+            <select id="payment-method" class="form-input">
+              <option value="QRIS">QRIS (Scan Instan)</option>
+              <option value="TRANSFER_BANK">Transfer Bank (BCA/Mandiri)</option>
+              <option value="COD">COD (Bayar di Tempat)</option>
+            </select>
+
+            <button type="button" class="btn btn-primary btn-full" onclick="handleCheckout()">
+              Buy (<span id="buy-count">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="wishlist-section">
+          <div class="section-head-row">
+            <h3>Your wishlist (<span id="wishlist-count-title">0</span>)</h3>
+          </div>
+          <div id="wishlist-items-container" class="wishlist-grid">
+            <p class="empty-text">Belum ada produk di wishlist.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Halaman ORDERS & HISTORY -->
+    <section id="orders" class="section page-section hidden">
+      <div class="container">
+        <div class="section-head-row">
+          <div>
+            <h2>Orders & Tracking</h2>
+            
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="fetchOrders()">Refresh</button>
+        </div>
+
+        <div id="admin-panel" class="card-panel admin-panel hidden">
+          <span class="badge-diy-inline">Panel ADMIN</span>
+          <h3 style="margin: 8px 0 12px;">+ Tambah Produk Baru</h3>
+          <form id="add-product-form" class="admin-form">
+            <input type="text" id="prod-name" class="form-input" placeholder="Nama produk" required />
+            <select id="prod-category" class="form-input" required>
+              <option value="REGULAR">Regular Cake</option>
+              <option value="SLICE">Slice Cake</option>
+              <option value="SNACK">Snack</option>
+            </select>
+            <input type="number" id="prod-price" class="form-input" placeholder="Harga (Rp)" min="1000" required />
+            <input type="number" id="prod-stock" class="form-input" placeholder="Stok" min="0" required />
+            <input type="url" id="prod-image" class="form-input" placeholder="URL Gambar (opsional)" />
+            <label class="checkbox-label">
+              <input type="checkbox" id="prod-is-diy" /> DIY?
+            </label>
+            <button type="submit" class="btn btn-primary">Simpan Produk</button>
+          </form>
+        </div>
+
+        <div id="orders-list" class="orders-history-list">
+          <div class="empty-state-card">
+            <p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 <strong>Kakiku Cake ‘O</strong></p>
+    </div>
+  </footer>
+
+  <!-- Modal Login -->
+  <div id="login-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="login-title">Login Kakiku Cake 'O</h3>
+        <button type="button" class="icon-btn" onclick="closeLoginModal()" aria-label="Tutup">✕</button>
+      </div>
+      <p class="muted" style="font-size:0.82rem; margin-bottom:14px;">
+        Masuk sebagai <strong>USER</strong> untuk belanja atau <strong>ADMIN</strong> untuk kelola produk & pesanan.
+      </p>
+      <form id="login-form" class="modal-form">
+        <div>
+          <label for="login-username" class="form-label">Username</label>
+          <input type="text" id="login-username" class="form-input" placeholder="user / admin" required />
+        </div>
+        <div>
+          <label for="login-password" class="form-label">Password</label>
+          <input type="password" id="login-password" class="form-input" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
