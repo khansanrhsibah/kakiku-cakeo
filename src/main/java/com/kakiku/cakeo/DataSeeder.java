@@ -70,7 +70,7 @@ public class DataSeeder implements CommandLineRunner {
         // === Snack (10) ===
         new Product("Macaron - Box of 6", Category.SNACK, new BigDecimal("62000"), 18, 4.5, 11, false,
                 "https://images.unsplash.com/photo-1771333336693-320011403561?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"),
-        new Product("Donut Box of 4", Category.SNACK, new BigDecimal("78000"), 18, 4.5, 34, false,
+        new Product("Donut Box of 4", Category.SNACK, new BigDecimal("48000"), 18, 4.5, 34, false,
                 "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=600"),
         new Product("Fudgy Brownies", Category.SNACK, new BigDecimal("40000"), 25, 4.7, 45, false,
                 "https://images.unsplash.com/photo-1604761483402-1e07d167c09b?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"),
@@ -78,13 +78,13 @@ public class DataSeeder implements CommandLineRunner {
                 "https://images.unsplash.com/photo-1655487611723-9eff4d57633f?q=80&w=387&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"),
         new Product("Cinnamon Roll", Category.SNACK, new BigDecimal("35000"), 20, 4.8, 63, false,
                 "https://images.unsplash.com/photo-1509365465985-25d11c17e812?w=600"),
-        new Product("Matcha Soft Cookies (Box of 4)", Category.SNACK, new BigDecimal("64000"), 15, 4.6, 52, false,
-                "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=600https://images.pexels.com/photos/38594732/pexels-photo-38594732.jpeg"),
+        new Product("Matcha Soft Cookies", Category.SNACK, new BigDecimal("22000"), 15, 4.6, 52, false,
+                "https://images.pexels.com/photos/38594732/pexels-photo-38594732.jpegg"),
         new Product("Cupcake", Category.SNACK, new BigDecimal("86000"), 15, 4.9, 108, true,
                 "https://images.unsplash.com/photo-1771016833938-689cc04dd390?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"),
-        new Product("Chcocolate Chip Cookies", Category.SNACK, new BigDecimal("69000"), 16, 4.6, 23, true,
+        new Product("Chcocolate Chip Cookies", Category.SNACK, new BigDecimal("20000"), 16, 4.6, 23, true,
                 "https://media.istockphoto.com/id/183755648/photo/choc-chip-cookie-isolated-clipping-path.jpg?b=1&s=612x612&w=0&k=20&c=1NfVNoIsnlQsIe-NcGWlOsSPTu0BfUOaxow_pD_GZeI="),
-        new Product("Red Velvet White Choc Cookies", Category.SNACK, new BigDecimal("24000"), 22, 4.8, 39, false,
+        new Product("Red Velvet White Choc Cookies", Category.SNACK, new BigDecimal("22000"), 22, 4.8, 39, false,
                 "https://images.pexels.com/photos/14133144/pexels-photo-14133144.jpeg")
 );
         productRepository.saveAll(initialProducts);
