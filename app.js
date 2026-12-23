@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:8080";
+const API_BASE = "https://kakiku-cakeo-production.up.railway.app";
 
 let authUser = null; // { username, password, role }
 let currentCategory = "ALL";
