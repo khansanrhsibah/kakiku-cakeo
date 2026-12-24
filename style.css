@@ -550,4 +550,40 @@ main { flex: 1; }
 .status-DIPROSES { background: #cce5ff; color: #004085; }
 .status-DALAM_PENGIRIMAN { background: #e2d9f3; color: #432874; }
 .status-SELESAI { background: #d4edda; color: #155724; }
+
+/* Auth Tabs (Masuk / Daftar) */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--pink-soft);
+  padding: 4px;
+  border-radius: 999px;
+  margin: 12px 0 16px;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.auth-tab.active {
+  background: var(--white);
+  color: var(--pink);
+  box-shadow: 0 2px 8px rgba(255, 138, 149, 0.18);
+}
+
+/* Status Badge Baru */
+.status-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; }
+.status-MENUNGGU_PEMBAYARAN { background: #fff3cd; color: #856404; }
+.status-DIPROSES { background: #cce5ff; color: #004085; }
+.status-DALAM_PENGIRIMAN { background: #e2d9f3; color: #432874; }
+.status-SELESAI { background: #d4edda; color: #155724; }
 }
