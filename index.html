@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kakiku Cake 'O </title>
+  <title>Cake ‘O — Modern Cakes</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a href="#home" class="logo" onclick="showPage('home')">
-        Kakiku Cake <span class="logo-accent">‘O</span>
+        Cake <span class="logo-accent">‘O</span>
       </a>
 
       <nav class="main-nav" aria-label="Navigasi Utama">
@@ -33,7 +33,7 @@
         </a>
 
         <button type="button" id="btn-auth" class="btn btn-primary btn-sm" onclick="openLoginModal()">
-          Login
+          Masuk / Daftar
         </button>
         <button type="button" id="btn-logout" class="btn btn-outline btn-sm hidden" onclick="handleLogout()">
           Logout (<span id="logged-username"></span>)
@@ -45,14 +45,14 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <main>
-    <!-- 1. Halaman HOME -->
+    <!-- 1. HOME -->
     <section id="home" class="hero page-section">
       <div class="container hero-grid">
         <div class="hero-left">
           <span class="sparkle-tag">★ Fresh Baked Modern Bakery</span>
           <h1>The Cure to All<br />Your Problem</h1>
           <p>
-            Kakiku Cake 'O comes with the best creativity and quality to fulfill
+            Cake ‘O comes with the best creativity and quality to fulfill
             your satisfaction by getting a new experience when eating our products.
           </p>
           <div class="hero-cta">
@@ -63,7 +63,7 @@
 
         <div class="hero-right">
           <div class="hero-product-card main-card">
-            <img src="https://images.unsplash.com/photo-1675111039800-5febe890b7b7?q=80&w=387&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D" alt="Bento Cake" />
+            <img src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600" alt="Bento Cake" />
             <div class="hero-card-info">
               <div>
                 <strong>Bento Cake</strong>
@@ -74,9 +74,9 @@
           </div>
 
           <div class="hero-product-card floating-card">
-            <img src="https://images.unsplash.com/photo-1569864358642-9d1684040f43?w=400" alt="Macaron Box of 4" />
+            <img src="https://images.unsplash.com/photo-1569864358642-9d1684040f43?w=400" alt="Macaron Box of 6" />
             <div class="hero-card-info-sm">
-              <strong>Macaron - Box of 6</strong>
+              <strong>Macaron - Box of 4</strong>
               <div class="stars">★★★★★ <span>(11 review)</span></div>
               <span class="price-text">Rp62.000</span>
             </div>
@@ -85,24 +85,24 @@
       </div>
     </section>
 
-    <!-- 2. Halaman ABOUT -->
+    <!-- 2. ABOUT -->
     <section id="about" class="section about-section page-section hidden">
       <div class="container">
         <div class="about-header">
-          <span class="about-pill">Kakiku Cake 'O</span>
+          <span class="about-pill">Cake ‘O</span>
           <h2>We're bakers, creators, designers, and the friendly company</h2>
           <p>
             We have more than 5 years of experience in the cake industry.
-            We produce the highest quality cakes with attractive appearance and packaging.
+            We produce the highest quality cakes and pastries with attractive appearance and packaging.
           </p>
         </div>
 
         <div class="about-cards">
           <article class="info-card">
-            <h3>The Story Behind Kakiku Cake 'O</h3>
+            <h3>The Story Behind Cake ‘O</h3>
             <p>
-              Kakiku Cake 'O was established in Jakarta in 2020 with a passion for creative
-              modern cake -bringing joy through aesthetic designs and unforgettable flavors.
+              Cake ‘O was established in Jakarta in 1997 with a passion for creative
+              modern cake - bringing joy through aesthetic designs and unforgettable flavors.
             </p>
           </article>
           <article class="info-card">
@@ -116,7 +116,7 @@
       </div>
     </section>
 
-    <!-- 3. Halaman PRODUCTS -->
+    <!-- 3. PRODUCTS -->
     <section id="shop" class="section page-section hidden">
       <div class="container">
         <div class="section-head-row">
@@ -138,7 +138,7 @@
       </div>
     </section>
 
-    <!-- 4. Halaman CART & WISHLIST -->
+    <!-- 4. CART -->
     <section id="cart" class="section section-soft page-section hidden">
       <div class="container">
         <h2 class="section-title-left">Cart</h2>
@@ -170,8 +170,14 @@
             <label for="customer-name" class="form-label">Nama Pelanggan</label>
             <input type="text" id="customer-name" class="form-input" placeholder="Masukkan nama lengkap..." />
 
-            <label for="delivery-address" class="form-label">Alamat Pengiriman / Pickup</label>
-            <input type="text" id="delivery-address" class="form-input" placeholder="Contoh: Jl. Melati No. 12 atau Pickup di Toko" />
+            <label for="delivery-type" class="form-label">Metode Pengiriman</label>
+            <select id="delivery-type" class="form-input" onchange="toggleDeliveryAddress()">
+              <option value="DELIVERY">Antar ke Alamat (Delivery)</option>
+              <option value="PICKUP">Ambil di Toko (Pickup)</option>
+            </select>
+
+            <label for="delivery-address" class="form-label">Alamat Pengiriman</label>
+            <input type="text" id="delivery-address" class="form-input" placeholder="Contoh: Jl. Melati No. 12, Jakarta" />
 
             <label for="payment-method" class="form-label">Metode Pembayaran</label>
             <select id="payment-method" class="form-input">
@@ -185,47 +191,20 @@
             </button>
           </div>
         </div>
-
-        <div class="wishlist-section">
-          <div class="section-head-row">
-            <h3>Your wishlist (<span id="wishlist-count-title">0</span>)</h3>
-          </div>
-          <div id="wishlist-items-container" class="wishlist-grid">
-            <p class="empty-text">Belum ada produk di wishlist.</p>
-          </div>
-        </div>
       </div>
     </section>
 
-    <!-- 5. Halaman ORDERS & HISTORY -->
+    <!-- 5. ORDERS -->
     <section id="orders" class="section page-section hidden">
       <div class="container">
         <div class="section-head-row">
           <div>
             <h2>Orders & Tracking</h2>
-            
+            <p class="muted">
+              Alur pesanan: <strong>MENUNGGU PEMBAYARAN → DIPROSES → DALAM PENGIRIMAN → SELESAI</strong>
+            </p>
           </div>
           <button type="button" class="btn btn-outline btn-sm" onclick="fetchOrders()">Refresh</button>
-        </div>
-
-        <div id="admin-panel" class="card-panel admin-panel hidden">
-          <span class="badge-diy-inline">Panel ADMIN</span>
-          <h3 style="margin: 8px 0 12px;">+ Tambah Produk Baru</h3>
-          <form id="add-product-form" class="admin-form">
-            <input type="text" id="prod-name" class="form-input" placeholder="Nama produk" required />
-            <select id="prod-category" class="form-input" required>
-              <option value="REGULAR">Regular Cake</option>
-              <option value="SLICE">Slice Cake</option>
-              <option value="SNACK">Snack</option>
-            </select>
-            <input type="number" id="prod-price" class="form-input" placeholder="Harga (Rp)" min="1000" required />
-            <input type="number" id="prod-stock" class="form-input" placeholder="Stok" min="0" required />
-            <input type="url" id="prod-image" class="form-input" placeholder="URL Gambar (opsional)" />
-            <label class="checkbox-label">
-              <input type="checkbox" id="prod-is-diy" /> DIY?
-            </label>
-            <button type="submit" class="btn btn-primary">Simpan Produk</button>
-          </form>
         </div>
 
         <div id="orders-list" class="orders-history-list">
@@ -239,30 +218,55 @@
 
   <footer class="site-footer">
     <div class="container">
-      <p>&copy; 2026 <strong>Kakiku Cake ‘O</strong></p>
+      <p>&copy; 2026 <strong>Cake ‘O</strong> — Modern Cakes & Pastry</p>
     </div>
   </footer>
 
-  <!-- Modal Login -->
+  <!-- Modal Masuk & Daftar Pelanggan -->
   <div id="login-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="login-title">Login Kakiku Cake 'O</h3>
+        <h3 id="login-title">Selamat Datang di Cake ‘O</h3>
         <button type="button" class="icon-btn" onclick="closeLoginModal()" aria-label="Tutup">✕</button>
       </div>
-      <p class="muted" style="font-size:0.82rem; margin-bottom:14px;">
-        Masuk sebagai <strong>USER</strong> untuk melanjutkan pemesanan
-      </p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Masuk</button>
+        <button type="button" class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Daftar</button>
+      </div>
+
       <form id="login-form" class="modal-form">
         <div>
           <label for="login-username" class="form-label">Username</label>
-          <input type="text" id="login-username" class="form-input" placeholder="Masukkan nama pengguna/alamat email Anda" required />
+          <input type="text" id="login-username" class="form-input" placeholder="Masukkan username" required />
         </div>
         <div>
           <label for="login-password" class="form-label">Password</label>
           <input type="password" id="login-password" class="form-input" placeholder="Masukkan password" required />
         </div>
         <button type="submit" class="btn btn-primary btn-full">Masuk</button>
+        <p class="muted" style="font-size:0.8rem; text-align:center; margin-top:4px;">
+          Belum punya akun? <a href="#" onclick="switchAuthTab('register'); return false;" style="color:var(--pink); font-weight:700;">Daftar di sini</a>
+        </p>
+      </form>
+
+      <form id="register-form" class="modal-form hidden">
+        <div>
+          <label for="reg-fullname" class="form-label">Nama Lengkap</label>
+          <input type="text" id="reg-fullname" class="form-input" placeholder="Contoh: Rina Sari" required />
+        </div>
+        <div>
+          <label for="reg-username" class="form-label">Username</label>
+          <input type="text" id="reg-username" class="form-input" placeholder="Buat username untuk login" required />
+        </div>
+        <div>
+          <label for="reg-password" class="form-label">Password</label>
+          <input type="password" id="reg-password" class="form-input" placeholder="Minimal 6 karakter" minlength="6" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Buat Akun</button>
+        <p class="muted" style="font-size:0.8rem; text-align:center; margin-top:4px;">
+          Sudah punya akun? <a href="#" onclick="switchAuthTab('login'); return false;" style="color:var(--pink); font-weight:700;">Masuk di sini</a>
+        </p>
       </form>
     </div>
   </div>
