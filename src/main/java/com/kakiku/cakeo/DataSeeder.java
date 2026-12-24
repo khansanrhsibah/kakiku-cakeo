@@ -33,7 +33,7 @@ public class DataSeeder implements CommandLineRunner {
         new Product("Bento Cake", Category.REGULAR, new BigDecimal("59000"), 20, 4.8, 120, true,
                 "https://images.pexels.com/photos/31667145/pexels-photo-31667145.jpeg"),
         new Product("Classic Red Velvet", Category.REGULAR, new BigDecimal("245000"), 10, 4.9, 85, true,
-                "https://media.istockphoto.com/id/1194522761/id/foto/sepotong-kue-beludru-merah-yang-lezat-di-piring.jpg?s=1024x1024&w=is&k=20&c=3uFt9UG2QRfqNLFa_XK8AcEwpVEy2Auq9loVrPFALDE="),
+                "https://images.pexels.com/photos/17112291/pexels-photo-17112291.jpeg="),
         new Product("Chocolate Cake", Category.REGULAR, new BigDecimal("260000"), 8, 4.9, 92, true,
                 "https://images.unsplash.com/photo-1605807646983-377bc5a76493?q=80&w=724&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"),
         new Product("Strawberry Shortcake", Category.REGULAR, new BigDecimal("235000"), 12, 4.7, 64, false,
