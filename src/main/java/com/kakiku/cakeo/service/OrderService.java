@@ -15,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class OrderService {
@@ -22,6 +25,7 @@ public class OrderService {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
     public OrderService(OrderRepository orderRepository, ProductRepository productRepository) {
         this.orderRepository = orderRepository;
@@ -73,8 +77,7 @@ public class OrderService {
         order.setStatus(OrderStatus.MENUNGGU_PEMBAYARAN);
 
         Order saved = orderRepository.save(order);
-        log.info("Order #{} dibuat oleh {} | Metode: {} | Status: MENUNGGU_PEMBAYARAN | Total: Rp{}",
-                saved.getId(), saved.getCustomerName(), saved.getPaymentMethod(), totalPrice);
+        log.info("Order #{} dibuat oleh {} | Status: MENUNGGU_PEMBAYARAN", saved.getId(), saved.getCustomerName());
         return saved;
     }
 
@@ -84,17 +87,29 @@ public class OrderService {
             throw new BadRequestException("Pesanan #" + id + " tidak dalam status menunggu pembayaran.");
         }
         order.setStatus(OrderStatus.DIPROSES);
-        log.info("Pembayaran Order #{} dikonfirmasi -> Status: DIPROSES", id);
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+        log.info("Pembayaran Order #{} dikonfirmasi -> DIPROSES (otomatis ke DALAM_PENGIRIMAN dalam 10 detik)", id);
+
+        scheduler.schedule(() -> {
+            orderRepository.findById(id).ifPresent(o -> {
+                if (o.getStatus() == OrderStatus.DIPROSES) {
+                    o.setStatus(OrderStatus.DALAM_PENGIRIMAN);
+                    orderRepository.save(o);
+                    log.info("Auto-progress: Order #{} sekarang DALAM_PENGIRIMAN", id);
+                }
+            });
+        }, 10, TimeUnit.SECONDS);
+
+        return saved;
     }
 
     public Order completeOrder(Long id) {
         Order order = getOrderById(id);
         if (order.getStatus() == OrderStatus.MENUNGGU_PEMBAYARAN) {
-            throw new BadRequestException("Selesaikan pembayaran terlebih dahulu sebelum mengonfirmasi pesanan diterima.");
+            throw new BadRequestException("Selesaikan pembayaran terlebih dahulu.");
         }
         order.setStatus(OrderStatus.SELESAI);
-        log.info("Order #{} diterima pelanggan -> Status: SELESAI", id);
+        log.info("Order #{} diterima pelanggan -> SELESAI", id);
         return orderRepository.save(order);
     }
 
@@ -103,11 +118,7 @@ public class OrderService {
             throw new BadRequestException("Status pesanan baru wajib diisi");
         }
         Order order = getOrderById(id);
-        OrderStatus oldStatus = order.getStatus();
         order.setStatus(newStatus);
-        Order updated = orderRepository.save(order);
-
-        log.info("Status Order #{} diubah dari {} -> {}", id, oldStatus, newStatus);
-        return updated;
+        return orderRepository.save(order);
     }
 }
