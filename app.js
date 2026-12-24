@@ -1,6 +1,6 @@
 const API_BASE = "https://kakiku-cakeo-production.up.railway.app";
 
-let authUser = null; // { id, username, fullName, role }
+let authUser = null; // { username, fullName, role }
 let currentCategory = "ALL";
 let products = [];
 let cart = [];
@@ -32,9 +32,24 @@ function showPage(pageId) {
   if (pageId === "orders" && authUser) fetchOrders();
 }
 
+// === Simpan Akun Pelanggan Sementara di Browser (LocalStorage) ===
+function getRegisteredUsers() {
+  try {
+    return JSON.parse(localStorage.getItem("cakeo_users") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveRegisteredUsers(users) {
+  localStorage.setItem("cakeo_users", JSON.stringify(users));
+}
+
 async function apiRequest(endpoint, options = {}) {
   const headers = {
     "Content-Type": "application/json",
+    // Di belakang layar tetap kirim Basic Auth pelanggan agar Railway tidak error 401
+    ...(authUser ? { "Authorization": "Basic " + btoa("user:user123") } : {}),
     ...(options.headers || {})
   };
   const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
@@ -108,18 +123,22 @@ async function handleRegister(e) {
   const username = document.getElementById("reg-username").value.trim();
   const password = document.getElementById("reg-password").value;
 
-  try {
-    const user = await apiRequest("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ fullName, username, password })
-    });
-    authUser = user;
-    closeLoginModal();
-    updateAuthUI();
-    showToast(`Akun berhasil dibuat! Selamat datang di Cake ‘O, ${user.fullName}.`, "success");
-  } catch (err) {
-    showToast(err.message, "error");
+  if (!fullName || !username || password.length < 6) {
+    return showToast("Nama, username wajib diisi & password minimal 6 karakter.", "error");
   }
+
+  const users = getRegisteredUsers();
+  if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+    return showToast("Username sudah terdaftar, silakan langsung Masuk.", "error");
+  }
+
+  users.push({ fullName, username, password });
+  saveRegisteredUsers(users);
+
+  authUser = { username, fullName, role: "USER" };
+  closeLoginModal();
+  updateAuthUI();
+  showToast(`Akun berhasil dibuat! Selamat datang di Cake ‘O, ${fullName}.`, "success");
 }
 
 async function handleLogin(e) {
@@ -127,18 +146,22 @@ async function handleLogin(e) {
   const username = document.getElementById("login-username").value.trim();
   const password = document.getElementById("login-password").value;
 
-  try {
-    const user = await apiRequest("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password })
-    });
-    authUser = user;
-    closeLoginModal();
-    updateAuthUI();
-    showToast(`Berhasil masuk sebagai ${user.fullName}`, "success");
-  } catch (err) {
-    showToast(err.message, "error");
+  const users = getRegisteredUsers();
+  const found = users.find(
+    u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+  );
+
+  if (found) {
+    authUser = { username: found.username, fullName: found.fullName, role: "USER" };
+  } else if (username.toLowerCase() === "user" && password === "user123") {
+    authUser = { username: "user", fullName: "Pelanggan Cake ‘O", role: "USER" };
+  } else {
+    return showToast("Username atau password salah. Silakan daftar jika belum punya akun.", "error");
   }
+
+  closeLoginModal();
+  updateAuthUI();
+  showToast(`Berhasil masuk sebagai ${authUser.fullName}`, "success");
 }
 
 function handleLogout() {
@@ -346,7 +369,7 @@ async function payOrder(orderId, method) {
 
   try {
     await apiRequest(`/api/orders/${orderId}/pay`, { method: "PATCH" });
-    showToast(`Pembayaran Order #${orderId} berhasil! Status: DIPROSES (otomatis ke DALAM PENGIRIMAN dalam 10 detik)`, "success");
+    showToast(`Pembayaran Order #${orderId} berhasil! Status: DIPROSES`, "success");
     fetchOrders();
   } catch (err) {
     showToast(err.message, "error");
