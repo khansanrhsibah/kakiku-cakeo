@@ -1,4 +1,4 @@
-package com.kakiku.cakeo.config;
+package com.kakiku.cakeo.security;
 
 import com.kakiku.cakeo.repository.UserRepository;
 import org.springframework.context.annotation.Bean;
