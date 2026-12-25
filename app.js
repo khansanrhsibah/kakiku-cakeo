@@ -90,12 +90,22 @@ function closeLoginModal() {
 function toggleDeliveryAddress() {
   const type = document.getElementById("delivery-type").value;
   const addrInput = document.getElementById("delivery-address");
+  const detailInput = document.getElementById("delivery-detail");
+
   if (type === "PICKUP") {
     addrInput.value = "Pickup di Toko";
     addrInput.disabled = true;
+    if (detailInput) {
+      detailInput.value = "-";
+      detailInput.disabled = true;
+    }
   } else {
     addrInput.value = "";
     addrInput.disabled = false;
+    if (detailInput) {
+      detailInput.value = "";
+      detailInput.disabled = false;
+    }
   }
 }
 
