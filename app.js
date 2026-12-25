@@ -326,42 +326,42 @@ function toggleOrderDetail(orderId) {
 }
 
 async function handleCheckout() {
-  if (!authUser) {
-    showToast("Silakan masuk atau daftar terlebih dahulu untuk checkout.", "info");
-    return openLoginModal();
-  }
-
-  const customerName = document.getElementById("customer-name").value.trim();
-  const phone = document.getElementById("customer-phone").value.trim();
-  const deliveryType = document.getElementById("delivery-type").value;
-  const rawAddress = document.getElementById("delivery-address").value.trim();
-  const rawDetail = document.getElementById("delivery-detail")?.value.trim() || "-";
-  const paymentMethod = document.getElementById("payment-method").value;
-  const selectedItems = cart.filter(i => i.selected);
-
-  if (!customerName) return showToast("Masukkan nama pelanggan terlebih dahulu.", "error");
-  if (!phone) return showToast("Masukkan nomor telepon / WhatsApp terlebih dahulu.", "error");
-  if (deliveryType === "DELIVERY" && !rawAddress) return showToast("Masukkan alamat pengiriman terlebih dahulu.", "error");
-  if (!selectedItems.length) return showToast("Pilih minimal 1 item untuk checkout.", "error");
-
-  const deliveryAddress = deliveryType === "PICKUP"
-    ? `Pickup di Toko | ${phone} | -`
-    : `${rawAddress} | ${phone} | ${rawDetail}`;
-
-  try {
-    for (const item of selectedItems) {
-      await apiRequest("/api/orders/checkout", {
-        method: "POST",
-        body: JSON.stringify({
-          customerName,
-          productId: item.product.id,
-          quantity: item.quantity,
-          notes: item.notes,
-          deliveryAddress,
-          paymentMethod
-        })
-      });
-    }
+      if (!authUser) {
+        showToast("Silakan masuk atau daftar terlebih dahulu untuk checkout.", "info");
+        return openLoginModal();
+      }
+    
+      const customerName = document.getElementById("customer-name").value.trim();
+      const phone = document.getElementById("customer-phone").value.trim();
+      const deliveryType = document.getElementById("delivery-type").value;
+      const rawAddress = document.getElementById("delivery-address").value.trim();
+      const rawDetail = document.getElementById("delivery-detail")?.value.trim() || "-";
+      const paymentMethod = document.getElementById("payment-method").value;
+      const selectedItems = cart.filter(i => i.selected);
+    
+      if (!customerName) return showToast("Masukkan nama pelanggan terlebih dahulu.", "error");
+      if (!phone) return showToast("Masukkan nomor telepon / WhatsApp terlebih dahulu.", "error");
+      if (deliveryType === "DELIVERY" && !rawAddress) return showToast("Masukkan alamat pengiriman terlebih dahulu.", "error");
+      if (!selectedItems.length) return showToast("Pilih minimal 1 item untuk checkout.", "error");
+    
+      const deliveryAddress = deliveryType === "PICKUP"
+        ? `Pickup di Toko | ${phone} | -`
+        : `${rawAddress} | ${phone} | ${rawDetail}`;
+    
+      try {
+        for (const item of selectedItems) {
+          await apiRequest("/api/orders/checkout", {
+            method: "POST",
+            body: JSON.stringify({
+              customerName,
+              productId: item.product.id,
+              quantity: item.quantity,
+              notes: item.notes,
+              deliveryAddress,
+              paymentMethod
+            })
+          });
+        }
     showToast("Checkout berhasil! Silakan klik 'Bayar Sekarang' di halaman Orders.", "success");
     cart = cart.filter(i => !i.selected);
     if (deliveryType === "DELIVERY") {
