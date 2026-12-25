@@ -530,4 +530,12 @@ document.addEventListener("DOMContentLoaded", () => {
   fetchProducts();
   updateAuthUI();
   showPage("home");
+
+  // Auto-refresh halaman Orders setiap 4 detik
+  setInterval(() => {
+    const ordersSection = document.getElementById("orders");
+    if (authUser && ordersSection && !ordersSection.classList.contains("hidden")) {
+      fetchOrders();
+    }
+  }, 4000);
 });
