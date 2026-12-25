@@ -210,7 +210,7 @@ function renderProducts() {
       <div class="product-body">
         <div class="product-title-row">
           <h3 class="product-title">${p.name}</h3>
-          ${p.isDiy ? `<span class="badge-diy">DIY</span>` : ""}
+          
         </div>
         <div class="product-price">${formatRupiah(p.price)}</div>
         <div class="product-meta">
@@ -293,7 +293,6 @@ function renderCart() {
         <label class="checkbox-label">
           <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleItemSelect(${item.product.id}, this.checked)" />
           <div>
-            <strong>${item.product.name}</strong> ${item.product.isDiy ? `<span class="badge-diy">DIY</span>` : ""}
             <div class="muted" style="font-size:0.8rem;">${formatRupiah(item.product.price)}</div>
           </div>
         </label>
