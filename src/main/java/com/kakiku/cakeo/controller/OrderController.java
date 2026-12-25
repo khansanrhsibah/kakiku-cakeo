@@ -1,8 +1,6 @@
 package com.kakiku.cakeo.controller;
 
-import com.kakiku.cakeo.model.Order;
-import com.kakiku.cakeo.model.Product;
-import com.kakiku.cakeo.model.User;
+import com.kakiku.cakeo.model.*;
 import com.kakiku.cakeo.repository.OrderRepository;
 import com.kakiku.cakeo.repository.ProductRepository;
 import com.kakiku.cakeo.repository.UserRepository;
@@ -49,7 +47,8 @@ public class OrderController {
         String customerName = String.valueOf(body.getOrDefault("customerName", currentUser.getFullName()));
         String notes = body.get("notes") != null ? String.valueOf(body.get("notes")) : "";
         String deliveryAddress = body.get("deliveryAddress") != null ? String.valueOf(body.get("deliveryAddress")) : "Pickup di Toko";
-        String paymentMethod = body.get("paymentMethod") != null ? String.valueOf(body.get("paymentMethod")) : "QRIS";
+        String paymentStr = body.get("paymentMethod") != null ? String.valueOf(body.get("paymentMethod")) : "QRIS";
+        PaymentMethod paymentMethod = PaymentMethod.valueOf(paymentStr.toUpperCase());
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Produk tidak ditemukan"));
@@ -61,7 +60,7 @@ public class OrderController {
         product.setStock(product.getStock() - quantity);
         productRepository.save(product);
 
-        BigDecimal totalPrice = BigDecimal.valueOf(product.getPrice()).multiply(BigDecimal.valueOf(quantity));
+        BigDecimal totalPrice = product.getPrice().multiply(BigDecimal.valueOf(quantity));
 
         Order order = new Order();
         order.setCustomerName(customerName);
@@ -72,11 +71,10 @@ public class OrderController {
         order.setNotes(notes);
         order.setDeliveryAddress(deliveryAddress);
         order.setPaymentMethod(paymentMethod);
-        order.setStatus("MENUNGGU_PEMBAYARAN");
+        order.setStatus(OrderStatus.MENUNGGU_PEMBAYARAN);
         order.setCreatedAt(LocalDateTime.now());
 
-        Order saved = orderRepository.save(order);
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(orderRepository.save(order));
     }
 
     @PostMapping("/{id}/pay")
@@ -88,7 +86,7 @@ public class OrderController {
             return ResponseEntity.status(403).body(Map.of("message", "Akses ditolak."));
         }
 
-        order.setStatus("DIPROSES");
+        order.setStatus(OrderStatus.DIPROSES);
         return ResponseEntity.ok(orderRepository.save(order));
     }
 
@@ -101,7 +99,7 @@ public class OrderController {
             return ResponseEntity.status(403).body(Map.of("message", "Akses ditolak."));
         }
 
-        order.setStatus("SELESAI");
+        order.setStatus(OrderStatus.SELESAI);
         return ResponseEntity.ok(orderRepository.save(order));
     }
 }
