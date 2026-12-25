@@ -49,7 +49,6 @@ function saveRegisteredUsers(users) {
 async function apiRequest(endpoint, options = {}) {
   const headers = {
     "Content-Type": "application/json",
-    // Di belakang layar tetap kirim Basic Auth pelanggan agar Railway tidak error 401
     ...(authUser ? { "Authorization": "Basic " + btoa("user:user123") } : {}),
     ...(options.headers || {})
   };
@@ -394,3 +393,141 @@ async function handleCheckout() {
     showPage("orders");
   } catch (err) {
     showToast(err.message, "error");
+  }
+}
+
+async function payOrder(orderId, method) {
+  const info = method === "QRIS"
+    ? "Simulasi QRIS: Scan kode QRIS Cake ‘O lalu klik OK untuk konfirmasi."
+    : method === "TRANSFER_BANK"
+      ? "Simulasi Transfer BCA 123-456-7890 a.n Cake ‘O. Klik OK jika sudah transfer."
+      : "Metode COD dipilih. Klik OK untuk mengonfirmasi pesanan.";
+  if (!confirm(info)) return;
+
+  try {
+    await apiRequest(`/api/orders/${orderId}/pay`, { method: "PATCH" });
+    showToast(`Pembayaran Order #${orderId} berhasil! Status: DIPROSES`, "success");
+    fetchOrders();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function completeOrder(orderId) {
+  if (!confirm("Konfirmasi pesanan sudah diterima?")) return;
+  try {
+    await apiRequest(`/api/orders/${orderId}/complete`, { method: "PATCH" });
+    showToast(`Order #${orderId} selesai! Terima kasih sudah berbelanja di Cake ‘O.`, "success");
+    fetchOrders();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function fetchOrders() {
+  const container = document.getElementById("orders-list");
+  if (!container) return;
+
+  if (!authUser) {
+    container.innerHTML = `
+      <div class="empty-state-card">
+        <p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p>
+      </div>`;
+    return;
+  }
+
+  try {
+    const orders = await apiRequest("/api/orders");
+    if (!orders.length) {
+      container.innerHTML = `
+        <div class="empty-state-card">
+          <p class="empty-text">Belum ada pesanan. Yuk pesan kue favoritmu dulu!</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = orders.map(o => {
+      let actionHtml = "";
+      if (o.status === "MENUNGGU_PEMBAYARAN") {
+        actionHtml = `<button class="btn btn-primary btn-sm" onclick="payOrder(${o.id}, '${o.paymentMethod}')">Bayar Sekarang</button>`;
+      } else if (o.status !== "SELESAI") {
+        actionHtml = `<button class="btn btn-outline btn-sm" onclick="completeOrder(${o.id})">Pesanan Diterima</button>`;
+      } else {
+        actionHtml = `<span class="muted"><strong>Pesanan Selesai ✓</strong></span>`;
+      }
+
+      const parts = (o.deliveryAddress || "Pickup di Toko").split(" | ");
+      const displayAddr = parts[0] || "Pickup di Toko";
+      const displayPhone = parts[1] || "-";
+      const displayDetail = parts[2] || "-";
+
+      return `
+        <article class="order-card" id="order-card-${o.id}">
+          <div class="order-summary" onclick="toggleOrderDetail(${o.id})">
+            <div class="order-summary-left">
+              <span class="order-id">Order #${o.id}</span>
+              <span class="order-summary-title">${o.product ? o.product.name : "-"} (x${o.quantity})</span>
+            </div>
+            <div class="order-summary-right">
+              <strong>${formatRupiah(o.totalPrice)}</strong>
+              <span class="status-badge status-${o.status}">${o.status.replace(/_/g, " ")}</span>
+              <span class="order-chevron">▼</span>
+            </div>
+          </div>
+          <div class="order-detail hidden">
+            <div class="order-detail-item">
+              <strong>Pelanggan</strong>
+              <span>${o.customerName}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>No. Telepon / WA</strong>
+              <span>${displayPhone}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Metode Pembayaran</strong>
+              <span>${o.paymentMethod || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Catatan (Add Notes)</strong>
+              <span>${o.notes || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Alamat / Pickup</strong>
+              <span>${displayAddr}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Patokan / Detail</strong>
+              <span>${displayDetail}</span>
+            </div>
+            <div class="order-detail-actions">
+              ${actionHtml}
+            </div>
+          </div>
+        </article>`;
+    }).join("");
+  } catch (err) {
+    container.innerHTML = `
+      <div class="empty-state-card">
+        <p class="empty-text">${err.message}</p>
+      </div>`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("search-btn")?.addEventListener("click", () => {
+    showPage("shop");
+    fetchProducts();
+  });
+  document.getElementById("search-input")?.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      showPage("shop");
+      fetchProducts();
+    }
+  });
+  document.getElementById("login-form")?.addEventListener("submit", handleLogin);
+  document.getElementById("register-form")?.addEventListener("submit", handleRegister);
+
+  fetchProducts();
+  updateAuthUI();
+  showPage("home");
+});
