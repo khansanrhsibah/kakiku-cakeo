@@ -585,4 +585,8 @@ main { flex: 1; }
 .status-DIPROSES { background: #cce5ff; color: #004085; }
 .status-DALAM_PENGIRIMAN { background: #e2d9f3; color: #432874; }
 .status-SELESAI { background: #d4edda; color: #155724; }
+
+  .badge-diy, .diy-badge {
+  display: none !important;
+}
 }
