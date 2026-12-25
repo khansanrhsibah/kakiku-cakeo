@@ -330,17 +330,23 @@ async function handleCheckout() {
     showToast("Silakan masuk atau daftar terlebih dahulu untuk checkout.", "info");
     return openLoginModal();
   }
+
   const customerName = document.getElementById("customer-name").value.trim();
+  const phone = document.getElementById("customer-phone").value.trim();
   const deliveryType = document.getElementById("delivery-type").value;
-  const deliveryAddress = deliveryType === "PICKUP"
-    ? "Pickup di Toko"
-    : document.getElementById("delivery-address").value.trim();
+  const rawAddress = document.getElementById("delivery-address").value.trim();
+  const rawDetail = document.getElementById("delivery-detail")?.value.trim() || "-";
   const paymentMethod = document.getElementById("payment-method").value;
   const selectedItems = cart.filter(i => i.selected);
 
   if (!customerName) return showToast("Masukkan nama pelanggan terlebih dahulu.", "error");
-  if (deliveryType === "DELIVERY" && !deliveryAddress) return showToast("Masukkan alamat pengiriman terlebih dahulu.", "error");
+  if (!phone) return showToast("Masukkan nomor telepon / WhatsApp terlebih dahulu.", "error");
+  if (deliveryType === "DELIVERY" && !rawAddress) return showToast("Masukkan alamat pengiriman terlebih dahulu.", "error");
   if (!selectedItems.length) return showToast("Pilih minimal 1 item untuk checkout.", "error");
+
+  const deliveryAddress = deliveryType === "PICKUP"
+    ? `Pickup di Toko | ${phone} | -`
+    : `${rawAddress} | ${phone} | ${rawDetail}`;
 
   try {
     for (const item of selectedItems) {
@@ -358,7 +364,13 @@ async function handleCheckout() {
     }
     showToast("Checkout berhasil! Silakan klik 'Bayar Sekarang' di halaman Orders.", "success");
     cart = cart.filter(i => !i.selected);
-    if (deliveryType === "DELIVERY") document.getElementById("delivery-address").value = "";
+    if (deliveryType === "DELIVERY") {
+      document.getElementById("delivery-address").value = "";
+      if (document.getElementById("delivery-detail")) {
+        document.getElementById("delivery-detail").value = "";
+      }
+    }
+    document.getElementById("customer-phone").value = "";
     renderCart();
     fetchProducts();
     fetchOrders();
@@ -367,7 +379,6 @@ async function handleCheckout() {
     showToast(err.message, "error");
   }
 }
-
 async function payOrder(orderId, method) {
   const info = method === "QRIS"
     ? "Simulasi QRIS: Scan kode QRIS Cake ‘O lalu klik OK untuk konfirmasi."
@@ -396,20 +407,54 @@ async function completeOrder(orderId) {
   }
 }
 
-async function fetchOrders() {
-  const container = document.getElementById("orders-list");
-  try {
-    const orders = await apiRequest("/api/orders");
-    if (!orders || !orders.length) {
-      container.innerHTML = `
-        <div class="empty-state-card">
-          <div style="font-size:2rem; margin-bottom:6px;">🧁</div>
-          <strong>Belum ada pesanan</strong>
-          <p class="muted" style="margin:4px 0 14px;">Yuk pilih kue favoritmu dulu di katalog Products!</p>
-          <button class="btn btn-primary btn-sm" onclick="showPage('shop')">Lihat Produk</button>
-        </div>`;
-      return;
-    }
+const parts = (o.deliveryAddress || "Pickup di Toko").split(" | ");
+      const displayAddr = parts[0] || "Pickup di Toko";
+      const displayPhone = parts[1] || "-";
+      const displayDetail = parts[2] || "-";
+
+      return `
+        <article class="order-card" id="order-card-${o.id}">
+          <div class="order-summary" onclick="toggleOrderDetail(${o.id})">
+            <div class="order-summary-left">
+              <span class="order-id">Order #${o.id}</span>
+              <span class="order-summary-title">${o.product ? o.product.name : "-"} (x${o.quantity})</span>
+            </div>
+            <div class="order-summary-right">
+              <strong>${formatRupiah(o.totalPrice)}</strong>
+              <span class="status-badge status-${displayStatus}">${displayStatus.replace(/_/g, " ")}</span>
+              <span class="order-chevron">▼</span>
+            </div>
+          </div>
+          <div class="order-detail hidden">
+            <div class="order-detail-item">
+              <strong>Pelanggan</strong>
+              <span>${o.customerName}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>No. Telepon / WA</strong>
+              <span>${displayPhone}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Metode Pembayaran</strong>
+              <span>${o.paymentMethod || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Catatan (Add Notes)</strong>
+              <span>${o.notes || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Alamat / Pickup</strong>
+              <span>${displayAddr}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Patokan / Detail</strong>
+              <span>${displayDetail}</span>
+            </div>
+            <div class="order-detail-actions">
+              ${actionHtml}
+            </div>
+          </div>
+        </article>`;
 
     container.innerHTML = orders.map(o => {
       let actionHtml = "";
