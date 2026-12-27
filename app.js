@@ -1,15 +1,10 @@
 const API_BASE = "https://kakiku-cakeo-production.up.railway.app";
-const SHIPPING_FEE = 15000;
-const STATUS_FLOW = ["MENUNGGU_PEMBAYARAN", "DIPROSES", "DALAM_PENGIRIMAN", "SELESAI"];
 
-let products = [];
-let cart = JSON.parse(localStorage.getItem("cakeo_cart") || "[]");
-let authUser = JSON.parse(localStorage.getItem("cakeo_user") || "null");
+let authUser = null; // { username, fullName, role }
 let currentCategory = "ALL";
-let searchQuery = "";
-let ordersAutoRefresh = null;
+let products = [];
+let cart = [];
 
-// === HELPER ===
 function formatRupiah(amount) {
   return "Rp" + Number(amount || 0).toLocaleString("id-ID");
 }
@@ -17,556 +12,531 @@ function formatRupiah(amount) {
 function showToast(message, type = "info") {
   const container = document.getElementById("toast-container");
   if (!container) return;
-  const toast = document.createElement("div");
-  toast.className = `toast toast-${type}`;
-  toast.textContent = message;
-  container.appendChild(toast);
-  setTimeout(() => toast.remove(), 3200);
+  const el = document.createElement("div");
+  el.className = `toast toast-${type}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
 }
 
-function saveCart() {
-  localStorage.setItem("cakeo_cart", JSON.stringify(cart));
-  updateCartBadge();
+function showPage(pageId) {
+  document.querySelectorAll(".page-section").forEach(sec => sec.classList.add("hidden"));
+  const target = document.getElementById(pageId);
+  if (target) target.classList.remove("hidden");
+
+  document.querySelectorAll(".nav-link").forEach(link => {
+    link.classList.toggle("active", link.dataset.page === pageId);
+  });
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (pageId === "shop") fetchProducts();
+  if (pageId === "orders" && authUser) fetchOrders();
 }
 
-function getSavedAccounts() {
-  return JSON.parse(localStorage.getItem("cakeo_accounts") || "{}");
-}
-
-function saveUser(user) {
-  authUser = user;
-  if (user) {
-    localStorage.setItem("cakeo_user", JSON.stringify(user));
-  } else {
-    localStorage.removeItem("cakeo_user");
+// === Simpan Akun Pelanggan Sementara di Browser (LocalStorage) ===
+function getRegisteredUsers() {
+  try {
+    return JSON.parse(localStorage.getItem("cakeo_users") || "[]");
+  } catch {
+    return [];
   }
-  updateAuthUI();
 }
 
-// === API REQUEST ===
+function saveRegisteredUsers(users) {
+  localStorage.setItem("cakeo_users", JSON.stringify(users));
+}
+
 async function apiRequest(endpoint, options = {}) {
   const isPublicProduct = endpoint.startsWith("/api/products");
   const headers = {
     "Content-Type": "application/json",
-    ...(!isPublicProduct && authUser
-      ? {
-          Authorization: "Basic " + btoa("user:user123"),
-          "X-User": authUser.username,
-        }
-      : {}),
-    ...(options.headers || {}),
+    ...(!isPublicProduct && authUser ? { "Authorization": "Basic " + btoa("user:user123") } : {}),
+    ...(options.headers || {})
   };
-
-  const res = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
 
   if (!res.ok) {
-    let errMsg = `Request gagal (${res.status})`;
+    let msg = `Request gagal (${res.status})`;
     try {
-      const errData = await res.json();
-      errMsg = errData.message || errData.error || errMsg;
+      const err = await res.json();
+      msg = err.message || err.error || msg;
     } catch (_) {}
-    throw new Error(errMsg);
+    throw new Error(msg);
   }
-
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
+  if (res.status === 204) return null;
+  return res.json();
 }
 
-// === NAVIGATION ===
-function showPage(pageId) {
-  document.querySelectorAll(".page-section").forEach((el) => el.classList.add("hidden"));
-  const target = document.getElementById(pageId);
-  if (target) target.classList.remove("hidden");
-
-  document.querySelectorAll(".nav-link").forEach((link) => {
-    link.classList.toggle("active", link.dataset.page === pageId);
-  });
-
-  if (pageId === "shop") fetchProducts();
-  if (pageId === "cart") renderCart();
-  if (pageId === "orders") {
-    fetchOrders();
-    startOrdersAutoRefresh();
-  } else {
-    stopOrdersAutoRefresh();
-  }
-}
-
-function startOrdersAutoRefresh() {
-  stopOrdersAutoRefresh();
-  ordersAutoRefresh = setInterval(() => {
-    if (authUser) fetchOrders(true);
-  }, 4000);
-}
-
-function stopOrdersAutoRefresh() {
-  if (ordersAutoRefresh) {
-    clearInterval(ordersAutoRefresh);
-    ordersAutoRefresh = null;
-  }
-}
-
-// === AUTH ===
-function updateAuthUI() {
-  const btnAuth = document.getElementById("btn-auth");
-  const btnLogout = document.getElementById("btn-logout");
-  const loggedUsername = document.getElementById("logged-username");
-  const customerNameInput = document.getElementById("customer-name");
-
-  if (authUser) {
-    if (btnAuth) btnAuth.classList.add("hidden");
-    if (btnLogout) btnLogout.classList.remove("hidden");
-    if (loggedUsername) loggedUsername.textContent = authUser.fullName || authUser.username;
-    if (customerNameInput && !customerNameInput.value && authUser.fullName) {
-      customerNameInput.value = authUser.fullName;
-    }
-  } else {
-    if (btnAuth) btnAuth.classList.remove("hidden");
-    if (btnLogout) btnLogout.classList.add("hidden");
-  }
+// === Modal Masuk & Daftar ===
+function switchAuthTab(tab) {
+  const isLogin = tab === "login";
+  document.getElementById("tab-login")?.classList.toggle("active", isLogin);
+  document.getElementById("tab-register")?.classList.toggle("active", !isLogin);
+  document.getElementById("login-form")?.classList.toggle("hidden", !isLogin);
+  document.getElementById("register-form")?.classList.toggle("hidden", isLogin);
 }
 
 function openLoginModal() {
-  const modal = document.getElementById("login-modal");
-  if (modal) {
-    modal.classList.remove("hidden");
-    switchAuthTab("login");
-  }
+  switchAuthTab("login");
+  document.getElementById("login-modal")?.classList.remove("hidden");
+  document.getElementById("login-username")?.focus();
 }
 
 function closeLoginModal() {
-  const modal = document.getElementById("login-modal");
-  if (modal) modal.classList.add("hidden");
+  document.getElementById("login-modal")?.classList.add("hidden");
+  document.getElementById("login-form")?.reset();
+  document.getElementById("register-form")?.reset();
 }
 
-function switchAuthTab(tab) {
-  const loginForm = document.getElementById("login-form");
-  const registerForm = document.getElementById("register-form");
-  const tabLogin = document.getElementById("tab-login");
-  const tabRegister = document.getElementById("tab-register");
+function toggleDeliveryAddress() {
+  const typeEl = document.getElementById("delivery-type");
+  const addrInput = document.getElementById("delivery-address");
+  const detailInput = document.getElementById("delivery-detail");
+  if (!typeEl || !addrInput) return;
 
-  if (tabLogin) tabLogin.classList.toggle("active", tab === "login");
-  if (tabRegister) tabRegister.classList.toggle("active", tab === "register");
-  if (loginForm) loginForm.classList.toggle("hidden", tab !== "login");
-  if (registerForm) registerForm.classList.toggle("hidden", tab !== "register");
-}
-
-function handleLogin(e) {
-  e.preventDefault();
-  const username = document.getElementById("login-username").value.trim();
-  const password = document.getElementById("login-password").value.trim();
-  if (!username || !password) {
-    showToast("Isi email dan password terlebih dahulu.", "error");
-    return;
+  if (typeEl.value === "PICKUP") {
+    addrInput.value = "Pickup di Toko";
+    addrInput.disabled = true;
+    if (detailInput) {
+      detailInput.value = "-";
+      detailInput.disabled = true;
+    }
+  } else {
+    addrInput.value = "";
+    addrInput.disabled = false;
+    if (detailInput) {
+      detailInput.value = "";
+      detailInput.disabled = false;
+    }
   }
-
-  const accounts = getSavedAccounts();
-  const fullName = accounts[username]?.fullName || undefined;
-
-  saveUser({ username, fullName });
-  closeLoginModal();
-  showToast(`Selamat datang, ${fullName || username}!`, "success");
-  const ordersSection = document.getElementById("orders");
-  if (ordersSection && !ordersSection.classList.contains("hidden")) fetchOrders();
 }
 
-function handleRegister(e) {
+function updateAuthUI() {
+  const loggedIn = authUser !== null;
+  document.getElementById("btn-auth")?.classList.toggle("hidden", loggedIn);
+  document.getElementById("btn-logout")?.classList.toggle("hidden", !loggedIn);
+
+  if (loggedIn) {
+    const usernameEl = document.getElementById("logged-username");
+    if (usernameEl) usernameEl.textContent = authUser.fullName || authUser.username;
+    const nameInput = document.getElementById("customer-name");
+    if (nameInput && !nameInput.value) nameInput.value = authUser.fullName || authUser.username;
+    fetchOrders();
+  } else {
+    const ordersList = document.getElementById("orders-list");
+    if (ordersList) {
+      ordersList.innerHTML = `
+        <div class="empty-state-card">
+          <p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p>
+        </div>`;
+    }
+  }
+}
+
+async function handleRegister(e) {
   e.preventDefault();
   const fullName = document.getElementById("reg-fullname").value.trim();
   const username = document.getElementById("reg-username").value.trim();
-  const password = document.getElementById("reg-password").value.trim();
-  if (!fullName || !username || !password) {
-    showToast("Lengkapi semua data pendaftaran.", "error");
-    return;
+  const password = document.getElementById("reg-password").value;
+
+  if (!fullName || !username || password.length < 6) {
+    return showToast("Nama, username wajib diisi & password minimal 6 karakter.", "error");
   }
 
-  const accounts = getSavedAccounts();
-  accounts[username] = { fullName, password };
-  localStorage.setItem("cakeo_accounts", JSON.stringify(accounts));
+  const users = getRegisteredUsers();
+  if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+    return showToast("Username sudah terdaftar, silakan langsung Masuk.", "error");
+  }
 
-  saveUser({ username, fullName });
+  users.push({ fullName, username, password });
+  saveRegisteredUsers(users);
+
+  authUser = { username, fullName, role: "USER" };
   closeLoginModal();
-  showToast(`Akun ${fullName} berhasil dibuat!`, "success");
+  updateAuthUI();
+  showToast(`Akun berhasil dibuat! Selamat datang di Cake ‘O, ${fullName}.`, "success");
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+
+  const users = getRegisteredUsers();
+  const found = users.find(
+    u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+  );
+
+  if (found) {
+    authUser = { username: found.username, fullName: found.fullName, role: "USER" };
+  } else if (username.toLowerCase() === "user" && password === "user123") {
+    authUser = { username: "user", fullName: "Pelanggan Cake ‘O", role: "USER" };
+  } else {
+    return showToast("Username atau password salah. Silakan daftar jika belum punya akun.", "error");
+  }
+
+  closeLoginModal();
+  updateAuthUI();
+  showToast(`Berhasil masuk sebagai ${authUser.fullName}`, "success");
 }
 
 function handleLogout() {
-  saveUser(null);
-  stopOrdersAutoRefresh();
+  authUser = null;
+  updateAuthUI();
   showToast("Berhasil logout.", "info");
-  showPage("home");
 }
 
-// === PRODUCTS ===
-async function fetchProducts() {
-  const grid = document.getElementById("product-grid");
-  if (!grid) return;
-
-  try {
-    products = await apiRequest("/api/products");
-    renderProducts();
-  } catch (err) {
-    grid.innerHTML = `<p class="empty-text">Gagal memuat produk: ${err.message}</p>`;
-  }
-}
-
+// === Produk ===
 function setCategory(category) {
   currentCategory = category;
-  document.querySelectorAll(".filter-btn").forEach((btn) => {
+  document.querySelectorAll(".filter-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.category === category);
   });
-  renderProducts();
+  fetchProducts();
+}
+
+async function fetchProducts() {
+  const search = document.getElementById("search-input")?.value.trim() || "";
+  const params = new URLSearchParams();
+  if (currentCategory !== "ALL") params.append("category", currentCategory);
+  if (search) params.append("search", search);
+
+  try {
+    const query = params.toString() ? `?${params.toString()}` : "";
+    products = await apiRequest(`/api/products${query}`);
+    renderProducts();
+  } catch (err) {
+    showToast(err.message, "error");
+    const grid = document.getElementById("product-grid");
+    if (grid) grid.innerHTML = `<p class="empty-text">${err.message}</p>`;
+  }
 }
 
 function renderProducts() {
   const grid = document.getElementById("product-grid");
   if (!grid) return;
-
-  const filtered = products.filter((p) => {
-    const matchCategory = currentCategory === "ALL" || p.category === currentCategory;
-    const matchSearch = (p.name || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return matchCategory && matchSearch;
-  });
-
-  if (filtered.length === 0) {
+  if (!products.length) {
     grid.innerHTML = `<p class="empty-text">Produk tidak ditemukan.</p>`;
     return;
   }
 
-  grid.innerHTML = filtered
-    .map(
-      (p) => `
-      <div class="product-card">
-        <div class="product-img-wrap">
-          <img src="${p.imageUrl || ""}" alt="${p.name}" loading="lazy" />
+  grid.innerHTML = products.map(p => `
+    <article class="product-card">
+      <div class="product-img-wrap">
+        <img src="${p.imageUrl || 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600'}" alt="${p.name}" />
+      </div>
+      <div class="product-body">
+        <div class="product-title-row">
+          <h3 class="product-title">${p.name}</h3>
         </div>
-        <div class="product-body">
-          <div class="product-title">${p.name}</div>
-          <div class="product-price">${formatRupiah(p.price)}</div>
-          <div class="product-meta">
-            <span>⭐ ${p.rating ?? 4.8} • Terjual ${p.sold ?? 0}</span>
-            <span>Stok: ${p.stock ?? 0}</span>
-          </div>
-          ${p.diy ? `<div class="muted" style="font-size:0.78rem;font-weight:600;color:var(--pink-dark);">DIY Kit Available</div>` : ""}
-          <div class="product-actions">
-            <button class="btn btn-primary btn-sm" onclick="addToCart(${p.id})" ${p.stock <= 0 ? "disabled" : ""}>
-              ${p.stock <= 0 ? "Stok Habis" : "Add to Cart"}
-            </button>
-          </div>
+        <div class="product-price">${formatRupiah(p.price)}</div>
+        <div class="product-meta">
+          <span>⭐ ${p.rating ?? 0} | Sold ${p.soldCount ?? 0}</span>
+          <span>Stok: ${p.stock}</span>
+        </div>
+        <div class="product-actions">
+          <button class="btn btn-primary" onclick="addToCart(${p.id})">+ Add to Cart</button>
         </div>
       </div>
-    `
-    )
-    .join("");
+    </article>
+  `).join("");
 }
 
-// === CART ===
-function updateCartBadge() {
-  const badge = document.getElementById("cart-badge");
-  if (!badge) return;
-  const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
-  badge.textContent = totalQty;
-}
-
+// === Cart ===
 function addToCart(productId) {
-  const product = products.find((p) => p.id === productId);
+  const product = products.find(p => p.id === productId);
   if (!product) return;
-
-  const existing = cart.find((item) => item.id === productId);
-  if (existing) {
-    existing.quantity += 1;
-    existing.selected = true;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: Number(product.price),
-      quantity: 1,
-      selected: true,
-    });
-  }
-  saveCart();
-  showToast(`${product.name} ditambahkan ke keranjang!`, "success");
-}
-
-function toggleCartItem(index) {
-  cart[index].selected = !cart[index].selected;
-  saveCart();
+  const existing = cart.find(i => i.product.id === productId);
+  if (existing) existing.quantity += 1;
+  else cart.push({ product, quantity: 1, notes: "", selected: true });
+  showToast(`${product.name} ditambahkan ke Cart`, "success");
   renderCart();
 }
 
 function toggleSelectAll(checked) {
-  cart.forEach((item) => (item.selected = checked));
-  saveCart();
+  cart.forEach(i => (i.selected = checked));
   renderCart();
 }
 
-function updateQty(index, value) {
-  const qty = parseInt(value, 10);
-  if (isNaN(qty) || qty < 1) return;
-  cart[index].quantity = qty;
-  saveCart();
+function toggleItemSelect(productId, checked) {
+  const item = cart.find(i => i.product.id === productId);
+  if (item) item.selected = checked;
   renderCart();
 }
 
-function removeCartItem(index) {
-  cart.splice(index, 1);
-  saveCart();
+function updateCartQty(productId, value) {
+  const item = cart.find(i => i.product.id === productId);
+  if (item) {
+    item.quantity = Math.max(1, Number(value) || 1);
+    renderCart();
+  }
+}
+
+function updateCartNotes(productId, value) {
+  const item = cart.find(i => i.product.id === productId);
+  if (item) item.notes = value;
+}
+
+function removeFromCart(productId) {
+  cart = cart.filter(i => i.product.id !== productId);
   renderCart();
 }
 
 function clearCart() {
   cart = [];
-  saveCart();
   renderCart();
-}
-
-function toggleDeliveryAddress() {
-  const deliveryType = document.getElementById("delivery-type");
-  const addressInput = document.getElementById("delivery-address");
-  const detailInput = document.getElementById("delivery-detail");
-  const isDelivery = deliveryType && deliveryType.value === "DELIVERY";
-
-  if (addressInput) {
-    addressInput.disabled = !isDelivery;
-    if (!isDelivery) addressInput.value = "Pickup di Toko";
-    else if (addressInput.value === "Pickup di Toko") addressInput.value = "";
-  }
-  if (detailInput) {
-    detailInput.disabled = !isDelivery;
-  }
-  updateSummary();
 }
 
 function renderCart() {
   const container = document.getElementById("cart-items-container");
-  const selectAll = document.getElementById("select-all-cart");
   if (!container) return;
 
-  if (cart.length === 0) {
+  const selectedItems = cart.filter(i => i.selected);
+  const totalQty = selectedItems.reduce((sum, i) => sum + i.quantity, 0);
+  const totalPrice = selectedItems.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
+
+  const badgeEl = document.getElementById("cart-badge");
+  const countTitleEl = document.getElementById("cart-count-title");
+  const buyCountEl = document.getElementById("buy-count");
+  const subtotalEl = document.getElementById("cart-subtotal");
+  const totalEl = document.getElementById("cart-total");
+
+  if (badgeEl) badgeEl.textContent = cart.reduce((s, i) => s + i.quantity, 0);
+  if (countTitleEl) countTitleEl.textContent = totalQty;
+  if (buyCountEl) buyCountEl.textContent = totalQty;
+  if (subtotalEl) subtotalEl.textContent = formatRupiah(totalPrice);
+  if (totalEl) totalEl.textContent = formatRupiah(totalPrice);
+
+  if (!cart.length) {
     container.innerHTML = `<p class="empty-text">Keranjang masih kosong.</p>`;
-    if (selectAll) selectAll.checked = false;
-    updateSummary();
     return;
   }
 
-  if (selectAll) selectAll.checked = cart.every((i) => i.selected);
-
-  container.innerHTML = cart
-    .map(
-      (item, idx) => `
-      <div class="cart-item">
-        <div class="cart-item-top">
-          <label class="checkbox-label">
-            <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleCartItem(${idx})" />
-            <strong>${item.name}</strong>
-          </label>
-          <button type="button" class="text-danger-btn" onclick="removeCartItem(${idx})">Hapus</button>
-        </div>
-        <div class="cart-item-controls" style="justify-content: space-between; display: flex; align-items: center; margin-top: 8px;">
-          <span class="product-price">${formatRupiah(item.price)}</span>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <input type="number" min="1" class="qty-input" value="${item.quantity}" onchange="updateQty(${idx}, this.value)" />
-            <span class="muted">${formatRupiah(item.price * item.quantity)}</span>
+  container.innerHTML = cart.map(item => `
+    <div class="cart-item">
+      <div class="cart-item-top">
+        <label class="checkbox-label">
+          <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleItemSelect(${item.product.id}, this.checked)" />
+          <div>
+            <strong>${item.product.name}</strong>
+            <div class="muted" style="font-size:0.8rem;">${formatRupiah(item.product.price)}</div>
           </div>
+        </label>
+        <div class="cart-item-controls">
+          <input type="number" class="qty-input" min="1" value="${item.quantity}" onchange="updateCartQty(${item.product.id}, this.value)" />
+          <button class="btn-danger" onclick="removeFromCart(${item.product.id})">✕</button>
         </div>
       </div>
-    `
-    )
-    .join("");
-
-  updateSummary();
+      <input type="text" class="form-input" placeholder="Add Notes (misal: tulisan di Bento Cake)" value="${item.notes}" oninput="updateCartNotes(${item.product.id}, this.value)" />
+    </div>
+  `).join("");
 }
 
-function updateSummary() {
-  const selectedItems = cart.filter((i) => i.selected);
-  const totalCount = selectedItems.reduce((sum, i) => sum + i.quantity, 0);
-  const subtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-
-  const deliveryType = document.getElementById("delivery-type");
-  const isDelivery = deliveryType && deliveryType.value === "DELIVERY";
-  const shipping = selectedItems.length > 0 && isDelivery ? SHIPPING_FEE : 0;
-  const grandTotal = subtotal + shipping;
-
-  const countTitle = document.getElementById("cart-count-title");
-  const subtotalEl = document.getElementById("cart-subtotal");
-  const totalEl = document.getElementById("cart-total");
-  const buyCount = document.getElementById("buy-count");
-
-  if (countTitle) countTitle.textContent = totalCount;
-  if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
-  if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
-  if (buyCount) buyCount.textContent = totalCount;
+// === Checkout & Orders ===
+function toggleOrderDetail(orderId) {
+  const card = document.getElementById(`order-card-${orderId}`);
+  if (!card) return;
+  card.classList.toggle("open");
+  const detail = card.querySelector(".order-detail");
+  if (detail) detail.classList.toggle("hidden");
 }
 
 async function handleCheckout() {
   if (!authUser) {
-    showToast("Silakan masuk/daftar terlebih dahulu untuk checkout.", "info");
-    openLoginModal();
-    return;
+    showToast("Silakan masuk atau daftar terlebih dahulu untuk checkout.", "info");
+    return openLoginModal();
   }
 
-  const selectedItems = cart.filter((i) => i.selected);
-  if (selectedItems.length === 0) {
-    showToast("Pilih minimal 1 produk di keranjang.", "error");
-    return;
-  }
-
-  const customerName = document.getElementById("customer-name")?.value.trim() || authUser.fullName || authUser.username;
+  const customerName = document.getElementById("customer-name")?.value.trim() || "";
+  const phoneEl = document.getElementById("customer-phone");
+  const phone = phoneEl ? phoneEl.value.trim() : "";
   const deliveryType = document.getElementById("delivery-type")?.value || "PICKUP";
-  const customerPhone = document.getElementById("customer-phone")?.value.trim() || "-";
-  const deliveryAddress = document.getElementById("delivery-address")?.value.trim() || "Pickup di Toko";
-  const deliveryDetail = document.getElementById("delivery-detail")?.value.trim() || "";
+  const rawAddress = document.getElementById("delivery-address")?.value.trim() || "";
+  const rawDetail = document.getElementById("delivery-detail")?.value.trim() || "-";
   const paymentMethod = document.getElementById("payment-method")?.value || "QRIS";
+  const selectedItems = cart.filter(i => i.selected);
 
-  const fullAddress =
-    deliveryType === "DELIVERY"
-      ? `${deliveryAddress}${deliveryDetail ? " (" + deliveryDetail + ")" : ""} | Telp: ${customerPhone}`
-      : `Pickup di Toko | Telp: ${customerPhone}`;
+  if (!customerName) return showToast("Masukkan nama pelanggan terlebih dahulu.", "error");
+  if (phoneEl && !phone) return showToast("Masukkan nomor telepon / WhatsApp terlebih dahulu.", "error");
+  if (deliveryType === "DELIVERY" && !rawAddress) return showToast("Masukkan alamat pengiriman terlebih dahulu.", "error");
+  if (!selectedItems.length) return showToast("Pilih minimal 1 item untuk checkout.", "error");
 
-  const payload = {
-    customerName,
-    deliveryMethod: deliveryType,
-    deliveryAddress: fullAddress,
-    paymentMethod,
-    items: selectedItems.map((i) => ({
-      productId: i.id,
-      quantity: i.quantity,
-    })),
-  };
+  const deliveryAddress = deliveryType === "PICKUP"
+    ? `Pickup di Toko | ${phone || "-"} | -`
+    : `${rawAddress} | ${phone || "-"} | ${rawDetail}`;
 
   try {
-    await apiRequest("/api/orders", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    cart = cart.filter((i) => !i.selected);
-    saveCart();
-    showToast("Pesanan berhasil dibuat!", "success");
+    for (const item of selectedItems) {
+      await apiRequest("/api/orders/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          customerName,
+          productId: item.product.id,
+          quantity: item.quantity,
+          notes: item.notes,
+          deliveryAddress,
+          paymentMethod
+        })
+      });
+    }
+    showToast("Checkout berhasil! Silakan klik 'Bayar Sekarang' di halaman Orders.", "success");
+    cart = cart.filter(i => !i.selected);
+    if (deliveryType === "DELIVERY") {
+      const addrEl = document.getElementById("delivery-address");
+      const detailEl = document.getElementById("delivery-detail");
+      if (addrEl) addrEl.value = "";
+      if (detailEl) detailEl.value = "";
+    }
+    if (phoneEl) phoneEl.value = "";
+    renderCart();
+    fetchProducts();
+    fetchOrders();
     showPage("orders");
   } catch (err) {
-    showToast(`Gagal checkout: ${err.message}`, "error");
+    showToast(err.message, "error");
   }
 }
 
-// === ORDERS ===
-async function fetchOrders(silent = false) {
-  const list = document.getElementById("orders-list");
-  if (!list) return;
+async function payOrder(orderId, method) {
+  const info = method === "QRIS"
+    ? "Simulasi QRIS: Scan kode QRIS Cake ‘O lalu klik OK untuk konfirmasi."
+    : method === "TRANSFER_BANK"
+      ? "Simulasi Transfer BCA 123-456-7890 a.n Cake ‘O. Klik OK jika sudah transfer."
+      : "Metode COD dipilih. Klik OK untuk mengonfirmasi pesanan.";
+  if (!confirm(info)) return;
+
+  try {
+    await apiRequest(`/api/orders/${orderId}/pay`, { method: "POST" });
+    showToast(`Pembayaran Order #${orderId} berhasil! Status: DIPROSES`, "success");
+    fetchOrders();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function completeOrder(orderId) {
+  if (!confirm("Konfirmasi pesanan sudah diterima?")) return;
+  try {
+    await apiRequest(`/api/orders/${orderId}/complete`, { method: "POST" });
+    showToast(`Order #${orderId} selesai! Terima kasih sudah berbelanja di Cake ‘O.`, "success");
+    fetchOrders();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function fetchOrders() {
+  const container = document.getElementById("orders-list");
+  if (!container) return;
 
   if (!authUser) {
-    list.innerHTML = `<div class="empty-state-card"><p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p></div>`;
+    container.innerHTML = `
+      <div class="empty-state-card">
+        <p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p>
+      </div>`;
     return;
   }
 
   try {
     const orders = await apiRequest("/api/orders");
-    if (!orders || orders.length === 0) {
-      list.innerHTML = `<div class="empty-state-card"><p class="empty-text">Belum ada pesanan.</p></div>`;
+    if (!orders.length) {
+      container.innerHTML = `
+        <div class="empty-state-card">
+          <p class="empty-text">Belum ada pesanan. Yuk pesan kue favoritmu dulu!</p>
+        </div>`;
       return;
     }
 
-    list.innerHTML = orders
-      .slice()
-      .reverse()
-      .map((order) => {
-        const status = order.status || "MENUNGGU_PEMBAYARAN";
-        const currentIdx = STATUS_FLOW.indexOf(status);
-        const nextStatus = currentIdx >= 0 && currentIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[currentIdx + 1] : null;
-        const itemsText = Array.isArray(order.items)
-          ? order.items.map((i) => `${i.productName || i.name || "Produk"} (x${i.quantity})`).join(", ")
-          : "-";
+    container.innerHTML = orders.map(o => {
+      let actionHtml = "";
+      if (o.status === "MENUNGGU_PEMBAYARAN") {
+        actionHtml = `<button class="btn btn-primary btn-sm" onclick="payOrder(${o.id}, '${o.paymentMethod}')">Bayar Sekarang</button>`;
+      } else if (o.status !== "SELESAI") {
+        actionHtml = `<button class="btn btn-outline btn-sm" onclick="completeOrder(${o.id})">Pesanan Diterima</button>`;
+      } else {
+        actionHtml = `<span class="muted"><strong>Pesanan Selesai ✓</strong></span>`;
+      }
 
-        return `
-        <div class="order-card" id="order-card-${order.id}">
-          <div class="order-summary" onclick="document.getElementById('order-card-${order.id}').classList.toggle('open')">
+      const parts = (o.deliveryAddress || "Pickup di Toko").split(" | ");
+      const displayAddr = parts[0] || "Pickup di Toko";
+      const displayPhone = parts[1] || "-";
+      const displayDetail = parts[2] || "-";
+
+      return `
+        <article class="order-card" id="order-card-${o.id}">
+          <div class="order-summary" onclick="toggleOrderDetail(${o.id})">
             <div class="order-summary-left">
-              <span class="order-id">#${order.id}</span>
-              <span>${itemsText}</span>
+              <span class="order-id">Order #${o.id}</span>
+              <span class="order-summary-title">${o.product ? o.product.name : "-"} (x${o.quantity})</span>
             </div>
             <div class="order-summary-right">
-              <strong>${formatRupiah(order.totalPrice || order.totalAmount || 0)}</strong>
-              <span class="status-badge status-${status}">${status.replace(/_/g, " ")}</span>
+              <strong>${formatRupiah(o.totalPrice)}</strong>
+              <span class="status-badge status-${o.status}">${o.status.replace(/_/g, " ")}</span>
               <span class="order-chevron">▼</span>
             </div>
           </div>
-          <div class="order-detail">
+          <div class="order-detail hidden">
             <div class="order-detail-item">
               <strong>Pelanggan</strong>
-              <span>${order.customerName || authUser.fullName || authUser.username}</span>
+              <span>${o.customerName}</span>
             </div>
             <div class="order-detail-item">
-              <strong>Pengiriman</strong>
-              <span>${order.deliveryMethod || "-"} — ${order.deliveryAddress || "-"}</span>
+              <strong>No. Telepon / WA</strong>
+              <span>${displayPhone}</span>
             </div>
             <div class="order-detail-item">
-              <strong>Pembayaran</strong>
-              <span>${order.paymentMethod || "-"}</span>
+              <strong>Metode Pembayaran</strong>
+              <span>${o.paymentMethod || "-"}</span>
             </div>
-            ${
-              nextStatus
-                ? `<div class="order-detail-actions">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); advanceOrderStatus(${order.id}, '${nextStatus}')">
-                      Update ke ${nextStatus.replace(/_/g, " ")}
-                    </button>
-                  </div>`
-                : ""
-            }
+            <div class="order-detail-item">
+              <strong>Catatan (Add Notes)</strong>
+              <span>${o.notes || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Alamat / Pickup</strong>
+              <span>${displayAddr}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Patokan / Detail</strong>
+              <span>${displayDetail}</span>
+            </div>
+            <div class="order-detail-actions">
+              ${actionHtml}
+            </div>
           </div>
-        </div>`;
-      })
-      .join("");
+        </article>`;
+    }).join("");
   } catch (err) {
-    if (!silent) {
-      list.innerHTML = `<div class="empty-state-card"><p class="empty-text">Terjadi kesalahan: ${err.message}</p></div>`;
-    }
+    container.innerHTML = `
+      <div class="empty-state-card">
+        <p class="empty-text">${err.message}</p>
+      </div>`;
   }
 }
 
-async function advanceOrderStatus(orderId, nextStatus) {
-  try {
-    await apiRequest(`/api/orders/${orderId}/status?status=${encodeURIComponent(nextStatus)}`, {
-      method: "POST",
-    });
-    showToast(`Status pesanan #${orderId} diperbarui ke ${nextStatus.replace(/_/g, " ")}`, "success");
-    fetchOrders();
-  } catch (err) {
-    showToast(`Terjadi kesalahan: ${err.message}`, "error");
-  }
-}
-
-// === INIT ===
 document.addEventListener("DOMContentLoaded", () => {
-  updateAuthUI();
-  updateCartBadge();
-
-  const searchInput = document.getElementById("search-input");
-  const searchBtn = document.getElementById("search-btn");
-  if (searchInput) {
-    searchInput.addEventListener("input", (e) => {
-      searchQuery = e.target.value;
-      renderProducts();
-    });
-  }
-  if (searchBtn) {
-    searchBtn.addEventListener("click", () => {
-      if (searchInput) {
-        searchQuery = searchInput.value;
-        showPage("shop");
-        renderProducts();
-      }
-    });
-  }
-
-  const loginForm = document.getElementById("login-form");
-  if (loginForm) loginForm.addEventListener("submit", handleLogin);
-
-  const registerForm = document.getElementById("register-form");
-  if (registerForm) registerForm.addEventListener("submit", handleRegister);
+  document.getElementById("search-btn")?.addEventListener("click", () => {
+    showPage("shop");
+    fetchProducts();
+  });
+  document.getElementById("search-input")?.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      showPage("shop");
+      fetchProducts();
+    }
+  });
+  document.getElementById("login-form")?.addEventListener("submit", handleLogin);
+  document.getElementById("register-form")?.addEventListener("submit", handleRegister);
 
   fetchProducts();
-  toggleDeliveryAddress();
+  updateAuthUI();
   showPage("home");
+
+  // Auto-refresh halaman Orders setiap 4 detik
+  setInterval(() => {
+    const ordersSection = document.getElementById("orders");
+    if (authUser && ordersSection && !ordersSection.classList.contains("hidden")) {
+      fetchOrders();
+    }
+  }, 4000);
 });
