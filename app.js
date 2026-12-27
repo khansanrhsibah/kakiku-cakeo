@@ -115,7 +115,7 @@ function updateAuthUI() {
   if (authUser) {
     if (btnAuth) btnAuth.classList.add("hidden");
     if (btnLogout) btnLogout.classList.remove("hidden");
-    if (loggedUsername) loggedUsername.textContent = authUser.username;
+    if (loggedUsername) loggedUsername.textContent = authUser.fullName || authUser.username;
     if (customerNameInput && !customerNameInput.value) {
       customerNameInput.value = authUser.fullName || authUser.username;
     }
@@ -158,9 +158,11 @@ function handleLogin(e) {
     showToast("Isi email dan password terlebih dahulu.", "error");
     return;
   }
-  saveUser({ username });
+  const existing = JSON.parse(localStorage.getItem("cakeo_user") || "null");
+  const fullName = existing && existing.username === username ? existing.fullName : undefined;
+  saveUser({ username, fullName });
   closeLoginModal();
-  showToast(`Selamat datang, ${username}!`, "success");
+  showToast(`Selamat datang, ${fullName || username}!`, "success");
   const ordersSection = document.getElementById("orders");
   if (ordersSection && !ordersSection.classList.contains("hidden")) fetchOrders();
 }
@@ -482,7 +484,7 @@ async function fetchOrders(silent = false) {
           <div class="order-detail">
             <div class="order-detail-item">
               <strong>Pelanggan</strong>
-              <span>${order.customerName || authUser.username}</span>
+              <span>${order.customerName || authUser.fullName || authUser.username}</span>
             </div>
             <div class="order-detail-item">
               <strong>Pengiriman</strong>
