@@ -2,10 +2,13 @@ package com.kakiku.cakeo;
 
 import com.kakiku.cakeo.model.Category;
 import com.kakiku.cakeo.model.Product;
+import com.kakiku.cakeo.model.User;
 import com.kakiku.cakeo.repository.ProductRepository;
+import com.kakiku.cakeo.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,15 +19,32 @@ public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     private final ProductRepository productRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public DataSeeder(ProductRepository productRepository) {
+    public DataSeeder(ProductRepository productRepository,
+                      UserRepository userRepository,
+                      PasswordEncoder passwordEncoder) {
         this.productRepository = productRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
+        // 1. Seed akun demo 'user' agar tidak terjadi error 500 "User tidak ditemukan"
+        if (userRepository.findByUsernameIgnoreCase("user").isEmpty()) {
+            User demoUser = new User();
+            demoUser.setUsername("user");
+            demoUser.setPassword(passwordEncoder.encode("user123"));
+            demoUser.setRole("USER");
+            userRepository.save(demoUser);
+            log.info("Akun demo 'user' berhasil ditambahkan ke database.");
+        }
+
+        // 2. Seed produk awal Cake 'O
         if (productRepository.count() > 0) {
-            log.info("Data produk sudah tersedia. Seeder dilewati.");
+            log.info("Data produk sudah tersedia. Seeder produk dilewati.");
             return;
         }
 
