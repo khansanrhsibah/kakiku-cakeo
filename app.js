@@ -1,4 +1,5 @@
 const API_BASE = "https://kakiku-cakeo-production.up.railway.app";
+const SHIPPING_FEE = 15000;
 
 let authUser = null; // { username, fullName, role }
 let currentCategory = "ALL";
@@ -108,6 +109,7 @@ function toggleDeliveryAddress() {
       detailInput.disabled = false;
     }
   }
+  renderCart(); // otomatis hitung ulang ongkir & total
 }
 
 function updateAuthUI() {
@@ -292,19 +294,25 @@ function renderCart() {
 
   const selectedItems = cart.filter(i => i.selected);
   const totalQty = selectedItems.reduce((sum, i) => sum + i.quantity, 0);
-  const totalPrice = selectedItems.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
+  const subtotal = selectedItems.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
+
+  const deliveryType = document.getElementById("delivery-type")?.value || "PICKUP";
+  const shippingFee = (selectedItems.length > 0 && deliveryType === "DELIVERY") ? SHIPPING_FEE : 0;
+  const grandTotal = subtotal + shippingFee;
 
   const badgeEl = document.getElementById("cart-badge");
   const countTitleEl = document.getElementById("cart-count-title");
   const buyCountEl = document.getElementById("buy-count");
   const subtotalEl = document.getElementById("cart-subtotal");
+  const shippingEl = document.getElementById("cart-shipping");
   const totalEl = document.getElementById("cart-total");
 
   if (badgeEl) badgeEl.textContent = cart.reduce((s, i) => s + i.quantity, 0);
   if (countTitleEl) countTitleEl.textContent = totalQty;
   if (buyCountEl) buyCountEl.textContent = totalQty;
-  if (subtotalEl) subtotalEl.textContent = formatRupiah(totalPrice);
-  if (totalEl) totalEl.textContent = formatRupiah(totalPrice);
+  if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
+  if (shippingEl) shippingEl.textContent = shippingFee === 0 ? "Gratis (Rp0)" : formatRupiah(shippingFee);
+  if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
 
   if (!cart.length) {
     container.innerHTML = `<p class="empty-text">Keranjang masih kosong.</p>`;
@@ -461,6 +469,11 @@ async function fetchOrders() {
       const displayPhone = parts[1] || "-";
       const displayDetail = parts[2] || "-";
 
+      const isDelivery = displayAddr !== "Pickup di Toko";
+      const shippingFee = isDelivery ? SHIPPING_FEE : 0;
+      const subtotal = Number(o.totalPrice || 0);
+      const grandTotal = subtotal + shippingFee;
+
       return `
         <article class="order-card" id="order-card-${o.id}">
           <div class="order-summary" onclick="toggleOrderDetail(${o.id})">
@@ -469,7 +482,7 @@ async function fetchOrders() {
               <span class="order-summary-title">${o.product ? o.product.name : "-"} (x${o.quantity})</span>
             </div>
             <div class="order-summary-right">
-              <strong>${formatRupiah(o.totalPrice)}</strong>
+              <strong>${formatRupiah(grandTotal)}</strong>
               <span class="status-badge status-${o.status}">${o.status.replace(/_/g, " ")}</span>
               <span class="order-chevron">▼</span>
             </div>
@@ -486,6 +499,18 @@ async function fetchOrders() {
             <div class="order-detail-item">
               <strong>Metode Pembayaran</strong>
               <span>${o.paymentMethod || "-"}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Subtotal Produk</strong>
+              <span>${formatRupiah(subtotal)}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Ongkir</strong>
+              <span>${shippingFee === 0 ? "Gratis (Rp0)" : formatRupiah(shippingFee)}</span>
+            </div>
+            <div class="order-detail-item">
+              <strong>Total Bayar</strong>
+              <span><strong>${formatRupiah(grandTotal)}</strong></span>
             </div>
             <div class="order-detail-item">
               <strong>Catatan (Add Notes)</strong>
