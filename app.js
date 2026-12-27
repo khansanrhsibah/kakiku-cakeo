@@ -50,8 +50,7 @@ async function apiRequest(endpoint, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     ...(authUser ? {
-      "Authorization": "Basic " + btoa("user:user123"),
-      "X-User": authUser.username
+      "Authorization": "Basic " + btoa("user:user123")
     } : {}),
     ...(options.headers || {})
   };
