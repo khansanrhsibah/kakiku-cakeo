@@ -29,6 +29,10 @@ function saveCart() {
   updateCartBadge();
 }
 
+function getSavedAccounts() {
+  return JSON.parse(localStorage.getItem("cakeo_accounts") || "{}");
+}
+
 function saveUser(user) {
   authUser = user;
   if (user) {
@@ -116,8 +120,8 @@ function updateAuthUI() {
     if (btnAuth) btnAuth.classList.add("hidden");
     if (btnLogout) btnLogout.classList.remove("hidden");
     if (loggedUsername) loggedUsername.textContent = authUser.fullName || authUser.username;
-    if (customerNameInput && !customerNameInput.value) {
-      customerNameInput.value = authUser.fullName || authUser.username;
+    if (customerNameInput && !customerNameInput.value && authUser.fullName) {
+      customerNameInput.value = authUser.fullName;
     }
   } else {
     if (btnAuth) btnAuth.classList.remove("hidden");
@@ -158,8 +162,10 @@ function handleLogin(e) {
     showToast("Isi email dan password terlebih dahulu.", "error");
     return;
   }
-  const existing = JSON.parse(localStorage.getItem("cakeo_user") || "null");
-  const fullName = existing && existing.username === username ? existing.fullName : undefined;
+
+  const accounts = getSavedAccounts();
+  const fullName = accounts[username]?.fullName || undefined;
+
   saveUser({ username, fullName });
   closeLoginModal();
   showToast(`Selamat datang, ${fullName || username}!`, "success");
@@ -176,6 +182,11 @@ function handleRegister(e) {
     showToast("Lengkapi semua data pendaftaran.", "error");
     return;
   }
+
+  const accounts = getSavedAccounts();
+  accounts[username] = { fullName, password };
+  localStorage.setItem("cakeo_accounts", JSON.stringify(accounts));
+
   saveUser({ username, fullName });
   closeLoginModal();
   showToast(`Akun ${fullName} berhasil dibuat!`, "success");
