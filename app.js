@@ -72,19 +72,19 @@ async function apiRequest(endpoint, options = {}) {
 }
 
 // === NAVIGATION ===
-function showSection(sectionId) {
+function showPage(pageId) {
   document.querySelectorAll(".page-section").forEach((el) => el.classList.add("hidden"));
-  const target = document.getElementById(sectionId);
+  const target = document.getElementById(pageId);
   if (target) target.classList.remove("hidden");
 
-  document.querySelectorAll(".nav-link").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.section === sectionId);
+  document.querySelectorAll(".nav-link").forEach((link) => {
+    link.classList.toggle("active", link.dataset.page === pageId);
   });
 
-  if (sectionId === "products") loadProducts();
-  if (sectionId === "cart") renderCart();
-  if (sectionId === "orders") {
-    loadOrders();
+  if (pageId === "shop") fetchProducts();
+  if (pageId === "cart") renderCart();
+  if (pageId === "orders") {
+    fetchOrders();
     startOrdersAutoRefresh();
   } else {
     stopOrdersAutoRefresh();
@@ -94,7 +94,7 @@ function showSection(sectionId) {
 function startOrdersAutoRefresh() {
   stopOrdersAutoRefresh();
   ordersAutoRefresh = setInterval(() => {
-    if (authUser) loadOrders(true);
+    if (authUser) fetchOrders(true);
   }, 4000);
 }
 
@@ -107,43 +107,45 @@ function stopOrdersAutoRefresh() {
 
 // === AUTH ===
 function updateAuthUI() {
-  const authBtn = document.getElementById("auth-btn");
-  const logoutBtn = document.getElementById("logout-btn");
+  const btnAuth = document.getElementById("btn-auth");
+  const btnLogout = document.getElementById("btn-logout");
+  const loggedUsername = document.getElementById("logged-username");
   const customerNameInput = document.getElementById("customer-name");
 
   if (authUser) {
-    if (authBtn) authBtn.classList.add("hidden");
-    if (logoutBtn) {
-      logoutBtn.classList.remove("hidden");
-      logoutBtn.textContent = `Logout (${authUser.username})`;
-    }
+    if (btnAuth) btnAuth.classList.add("hidden");
+    if (btnLogout) btnLogout.classList.remove("hidden");
+    if (loggedUsername) loggedUsername.textContent = authUser.username;
     if (customerNameInput && !customerNameInput.value) {
-      customerNameInput.value = authUser.username;
+      customerNameInput.value = authUser.fullName || authUser.username;
     }
   } else {
-    if (authBtn) authBtn.classList.remove("hidden");
-    if (logoutBtn) logoutBtn.classList.add("hidden");
+    if (btnAuth) btnAuth.classList.remove("hidden");
+    if (btnLogout) btnLogout.classList.add("hidden");
   }
 }
 
-function openAuthModal(defaultTab = "login") {
-  const modal = document.getElementById("auth-modal");
-  if (!modal) return;
-  modal.classList.remove("hidden");
-  switchAuthTab(defaultTab);
+function openLoginModal() {
+  const modal = document.getElementById("login-modal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    switchAuthTab("login");
+  }
 }
 
-function closeAuthModal() {
-  const modal = document.getElementById("auth-modal");
+function closeLoginModal() {
+  const modal = document.getElementById("login-modal");
   if (modal) modal.classList.add("hidden");
 }
 
 function switchAuthTab(tab) {
   const loginForm = document.getElementById("login-form");
   const registerForm = document.getElementById("register-form");
-  document.querySelectorAll(".auth-tab").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tab);
-  });
+  const tabLogin = document.getElementById("tab-login");
+  const tabRegister = document.getElementById("tab-register");
+
+  if (tabLogin) tabLogin.classList.toggle("active", tab === "login");
+  if (tabRegister) tabRegister.classList.toggle("active", tab === "register");
   if (loginForm) loginForm.classList.toggle("hidden", tab !== "login");
   if (registerForm) registerForm.classList.toggle("hidden", tab !== "register");
 }
@@ -153,38 +155,39 @@ function handleLogin(e) {
   const username = document.getElementById("login-username").value.trim();
   const password = document.getElementById("login-password").value.trim();
   if (!username || !password) {
-    showToast("Isi username dan password terlebih dahulu.", "error");
+    showToast("Isi email dan password terlebih dahulu.", "error");
     return;
   }
   saveUser({ username });
-  closeAuthModal();
+  closeLoginModal();
   showToast(`Selamat datang, ${username}!`, "success");
   const ordersSection = document.getElementById("orders");
-  if (ordersSection && !ordersSection.classList.contains("hidden")) loadOrders();
+  if (ordersSection && !ordersSection.classList.contains("hidden")) fetchOrders();
 }
 
 function handleRegister(e) {
   e.preventDefault();
+  const fullName = document.getElementById("reg-fullname").value.trim();
   const username = document.getElementById("reg-username").value.trim();
   const password = document.getElementById("reg-password").value.trim();
-  if (!username || !password) {
-    showToast("Lengkapi username dan password.", "error");
+  if (!fullName || !username || !password) {
+    showToast("Lengkapi semua data pendaftaran.", "error");
     return;
   }
-  saveUser({ username });
-  closeAuthModal();
-  showToast(`Akun ${username} berhasil dibuat!`, "success");
+  saveUser({ username, fullName });
+  closeLoginModal();
+  showToast(`Akun ${fullName} berhasil dibuat!`, "success");
 }
 
 function handleLogout() {
   saveUser(null);
   stopOrdersAutoRefresh();
   showToast("Berhasil logout.", "info");
-  showSection("home");
+  showPage("home");
 }
 
 // === PRODUCTS ===
-async function loadProducts() {
+async function fetchProducts() {
   const grid = document.getElementById("product-grid");
   if (!grid) return;
 
@@ -196,13 +199,21 @@ async function loadProducts() {
   }
 }
 
+function setCategory(category) {
+  currentCategory = category;
+  document.querySelectorAll(".filter-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.category === category);
+  });
+  renderProducts();
+}
+
 function renderProducts() {
   const grid = document.getElementById("product-grid");
   if (!grid) return;
 
   const filtered = products.filter((p) => {
     const matchCategory = currentCategory === "ALL" || p.category === currentCategory;
-    const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchSearch = (p.name || "").toLowerCase().includes(searchQuery.toLowerCase());
     return matchCategory && matchSearch;
   });
 
@@ -293,19 +304,36 @@ function removeCartItem(index) {
   renderCart();
 }
 
-function removeAllCart() {
+function clearCart() {
   cart = [];
   saveCart();
   renderCart();
 }
 
+function toggleDeliveryAddress() {
+  const deliveryType = document.getElementById("delivery-type");
+  const addressInput = document.getElementById("delivery-address");
+  const detailInput = document.getElementById("delivery-detail");
+  const isDelivery = deliveryType && deliveryType.value === "DELIVERY";
+
+  if (addressInput) {
+    addressInput.disabled = !isDelivery;
+    if (!isDelivery) addressInput.value = "Pickup di Toko";
+    else if (addressInput.value === "Pickup di Toko") addressInput.value = "";
+  }
+  if (detailInput) {
+    detailInput.disabled = !isDelivery;
+  }
+  updateSummary();
+}
+
 function renderCart() {
-  const container = document.getElementById("cart-items");
-  const selectAll = document.getElementById("select-all");
+  const container = document.getElementById("cart-items-container");
+  const selectAll = document.getElementById("select-all-cart");
   if (!container) return;
 
   if (cart.length === 0) {
-    container.innerHTML = `<div class="empty-state-card"><p class="empty-text">Keranjang masih kosong</p></div>`;
+    container.innerHTML = `<p class="empty-text">Keranjang masih kosong.</p>`;
     if (selectAll) selectAll.checked = false;
     updateSummary();
     return;
@@ -322,9 +350,9 @@ function renderCart() {
             <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleCartItem(${idx})" />
             <strong>${item.name}</strong>
           </label>
-          <button class="btn-danger" onclick="removeCartItem(${idx})">Hapus</button>
+          <button type="button" class="text-danger-btn" onclick="removeCartItem(${idx})">Hapus</button>
         </div>
-        <div class="cart-item-controls" style="justify-content: space-between;">
+        <div class="cart-item-controls" style="justify-content: space-between; display: flex; align-items: center; margin-top: 8px;">
           <span class="product-price">${formatRupiah(item.price)}</span>
           <div style="display:flex;align-items:center;gap:8px;">
             <input type="number" min="1" class="qty-input" value="${item.quantity}" onchange="updateQty(${idx}, this.value)" />
@@ -344,35 +372,26 @@ function updateSummary() {
   const totalCount = selectedItems.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
-  const deliverySelect = document.getElementById("delivery-method");
-  const isDelivery = deliverySelect && deliverySelect.value === "DELIVERY";
+  const deliveryType = document.getElementById("delivery-type");
+  const isDelivery = deliveryType && deliveryType.value === "DELIVERY";
   const shipping = selectedItems.length > 0 && isDelivery ? SHIPPING_FEE : 0;
   const grandTotal = subtotal + shipping;
 
-  const addressInput = document.getElementById("delivery-address");
-  if (addressInput) {
-    addressInput.disabled = !isDelivery;
-    if (!isDelivery) addressInput.value = "Pickup";
-    else if (addressInput.value === "Pickup") addressInput.value = "";
-  }
+  const countTitle = document.getElementById("cart-count-title");
+  const subtotalEl = document.getElementById("cart-subtotal");
+  const totalEl = document.getElementById("cart-total");
+  const buyCount = document.getElementById("buy-count");
 
-  const countEl = document.getElementById("summary-count");
-  const subtotalEl = document.getElementById("summary-subtotal");
-  const shippingEl = document.getElementById("summary-shipping");
-  const grandTotalEl = document.getElementById("summary-grand-total");
-  const buyBtn = document.getElementById("buy-btn");
-
-  if (countEl) countEl.textContent = totalCount;
+  if (countTitle) countTitle.textContent = totalCount;
   if (subtotalEl) subtotalEl.textContent = formatRupiah(subtotal);
-  if (shippingEl) shippingEl.textContent = formatRupiah(shipping);
-  if (grandTotalEl) grandTotalEl.textContent = formatRupiah(grandTotal);
-  if (buyBtn) buyBtn.textContent = `Buy (${totalCount})`;
+  if (totalEl) totalEl.textContent = formatRupiah(grandTotal);
+  if (buyCount) buyCount.textContent = totalCount;
 }
 
 async function handleCheckout() {
   if (!authUser) {
     showToast("Silakan masuk/daftar terlebih dahulu untuk checkout.", "info");
-    openAuthModal("login");
+    openLoginModal();
     return;
   }
 
@@ -382,15 +401,22 @@ async function handleCheckout() {
     return;
   }
 
-  const customerName = document.getElementById("customer-name")?.value.trim() || authUser.username;
-  const deliveryMethod = document.getElementById("delivery-method")?.value || "PICKUP";
-  const deliveryAddress = document.getElementById("delivery-address")?.value.trim() || "Pickup";
+  const customerName = document.getElementById("customer-name")?.value.trim() || authUser.fullName || authUser.username;
+  const deliveryType = document.getElementById("delivery-type")?.value || "PICKUP";
+  const customerPhone = document.getElementById("customer-phone")?.value.trim() || "-";
+  const deliveryAddress = document.getElementById("delivery-address")?.value.trim() || "Pickup di Toko";
+  const deliveryDetail = document.getElementById("delivery-detail")?.value.trim() || "";
   const paymentMethod = document.getElementById("payment-method")?.value || "QRIS";
+
+  const fullAddress =
+    deliveryType === "DELIVERY"
+      ? `${deliveryAddress}${deliveryDetail ? " (" + deliveryDetail + ")" : ""} | Telp: ${customerPhone}`
+      : `Pickup di Toko | Telp: ${customerPhone}`;
 
   const payload = {
     customerName,
-    deliveryMethod,
-    deliveryAddress: deliveryMethod === "DELIVERY" ? deliveryAddress : "Pickup di Toko",
+    deliveryMethod: deliveryType,
+    deliveryAddress: fullAddress,
     paymentMethod,
     items: selectedItems.map((i) => ({
       productId: i.id,
@@ -406,19 +432,19 @@ async function handleCheckout() {
     cart = cart.filter((i) => !i.selected);
     saveCart();
     showToast("Pesanan berhasil dibuat!", "success");
-    showSection("orders");
+    showPage("orders");
   } catch (err) {
     showToast(`Gagal checkout: ${err.message}`, "error");
   }
 }
 
 // === ORDERS ===
-async function loadOrders(silent = false) {
+async function fetchOrders(silent = false) {
   const list = document.getElementById("orders-list");
   if (!list) return;
 
   if (!authUser) {
-    list.innerHTML = `<div class="empty-state-card"><p class="empty-text">Silakan login untuk melihat riwayat pesanan.</p></div>`;
+    list.innerHTML = `<div class="empty-state-card"><p class="empty-text">Silakan login terlebih dahulu untuk melihat riwayat pesanan.</p></div>`;
     return;
   }
 
@@ -469,7 +495,7 @@ async function loadOrders(silent = false) {
             ${
               nextStatus
                 ? `<div class="order-detail-actions">
-                    <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); advanceOrderStatus(${order.id}, '${nextStatus}')">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); advanceOrderStatus(${order.id}, '${nextStatus}')">
                       Update ke ${nextStatus.replace(/_/g, " ")}
                     </button>
                   </div>`
@@ -492,7 +518,7 @@ async function advanceOrderStatus(orderId, nextStatus) {
       method: "POST",
     });
     showToast(`Status pesanan #${orderId} diperbarui ke ${nextStatus.replace(/_/g, " ")}`, "success");
-    loadOrders();
+    fetchOrders();
   } catch (err) {
     showToast(`Terjadi kesalahan: ${err.message}`, "error");
   }
@@ -503,30 +529,22 @@ document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   updateCartBadge();
 
-  document.querySelectorAll(".nav-link").forEach((btn) => {
-    btn.addEventListener("click", () => showSection(btn.dataset.section));
-  });
-
-  document.querySelectorAll(".filter-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentCategory = btn.dataset.category;
-      renderProducts();
-    });
-  });
-
   const searchInput = document.getElementById("search-input");
+  const searchBtn = document.getElementById("search-btn");
   if (searchInput) {
     searchInput.addEventListener("input", (e) => {
       searchQuery = e.target.value;
       renderProducts();
     });
   }
-
-  const deliverySelect = document.getElementById("delivery-method");
-  if (deliverySelect) {
-    deliverySelect.addEventListener("change", updateSummary);
+  if (searchBtn) {
+    searchBtn.addEventListener("click", () => {
+      if (searchInput) {
+        searchQuery = searchInput.value;
+        showPage("shop");
+        renderProducts();
+      }
+    });
   }
 
   const loginForm = document.getElementById("login-form");
@@ -535,21 +553,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const registerForm = document.getElementById("register-form");
   if (registerForm) registerForm.addEventListener("submit", handleRegister);
 
-  const authBtn = document.getElementById("auth-btn");
-  if (authBtn) authBtn.addEventListener("click", () => openAuthModal("login"));
-
-  const logoutBtn = document.getElementById("logout-btn");
-  if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
-
-  const buyBtn = document.getElementById("buy-btn");
-  if (buyBtn) buyBtn.addEventListener("click", handleCheckout);
-
-  const selectAll = document.getElementById("select-all");
-  if (selectAll) selectAll.addEventListener("change", (e) => toggleSelectAll(e.target.checked));
-
-  const refreshOrdersBtn = document.getElementById("refresh-orders-btn");
-  if (refreshOrdersBtn) refreshOrdersBtn.addEventListener("click", () => loadOrders());
-
-  loadProducts();
-  showSection("home");
+  fetchProducts();
+  toggleDeliveryAddress();
+  showPage("home");
 });
