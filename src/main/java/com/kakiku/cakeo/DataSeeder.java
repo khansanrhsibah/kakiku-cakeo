@@ -35,6 +35,7 @@ public class DataSeeder implements CommandLineRunner {
         // 1. Seed akun demo 'user' agar tidak terjadi error 500 "User tidak ditemukan"
         if (userRepository.findByUsernameIgnoreCase("user").isEmpty()) {
             User demoUser = new User();
+            demoUser.setFullName("Demo User");
             demoUser.setUsername("user");
             demoUser.setPassword(passwordEncoder.encode("user123"));
             demoUser.setRole("USER");
