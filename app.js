@@ -417,7 +417,7 @@ async function payOrder(orderId, method) {
 async function completeOrder(orderId) {
   if (!confirm("Konfirmasi pesanan sudah diterima?")) return;
   try {
-    await apiRequest(`/api/orders/${orderId}/complete`, { method: "POST" });
+    await apiRequest(`/api/orders/${orderId}/confirm`, { method: "POST" });
     showToast(`Order #${orderId} selesai! Terima kasih sudah berbelanja di Cake ‘O.`, "success");
     fetchOrders();
   } catch (err) {
