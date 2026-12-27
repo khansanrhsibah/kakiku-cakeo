@@ -49,7 +49,10 @@ function saveRegisteredUsers(users) {
 async function apiRequest(endpoint, options = {}) {
   const headers = {
     "Content-Type": "application/json",
-    ...(authUser ? { "Authorization": "Basic " + btoa("user:user123") } : {}),
+    ...(authUser ? {
+      "Authorization": "Basic " + btoa("user:user123"),
+      "X-User": authUser.username
+    } : {}),
     ...(options.headers || {})
   };
   const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
