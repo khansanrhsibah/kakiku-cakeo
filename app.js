@@ -407,7 +407,7 @@ async function payOrder(orderId, method) {
   if (!confirm(info)) return;
 
   try {
-    await apiRequest(`/api/orders/${orderId}/pay`, { method: "PUT" });
+    await apiRequest(`/api/orders/${orderId}/pay`, { method: "POST" });
     showToast(`Pembayaran Order #${orderId} berhasil! Status: DIPROSES`, "success");
     fetchOrders();
   } catch (err) {
@@ -418,7 +418,7 @@ async function payOrder(orderId, method) {
 async function completeOrder(orderId) {
   if (!confirm("Konfirmasi pesanan sudah diterima?")) return;
   try {
-    await apiRequest(`/api/orders/${orderId}/complete`, { method: "PUT });
+    await apiRequest(`/api/orders/${orderId}/complete`, { method: "POST });
     showToast(`Order #${orderId} selesai! Terima kasih sudah berbelanja di Cake ‘O.`, "success");
     fetchOrders();
   } catch (err) {
